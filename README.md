@@ -1,11 +1,66 @@
-# 🌱 Malanga - Gestión Agrícola Colaborativa
+# 🌱 Malanga – Gestión agrícola colaborativa (v3)
 
-Aplicación web para gestionar un proyecto de siembra, cultivo, cosecha y venta de malanga entre 3 socios, con sincronización en tiempo real.
+Aplicación web (PWA) para gestionar siembra, cultivo, cosecha, ventas, gastos, costos y contabilidad de un proyecto de malanga entre socios, con sincronización en tiempo real (Firebase).
 
-## Tecnologías
-- Firebase Authentication (email/contraseña)
-- Firebase Realtime Database
-- Cloudinary (carga de archivos)
-- HTML5 + CSS3 + JavaScript ES Modules
+## Módulos
+
+| Módulo | Contenido |
+|---|---|
+| **Inicio** | KPIs (ventas, costos, resultado, caja, por cobrar/pagar, producción, costo por kg), ingresos vs. costos por mes, punto de equilibrio, composición del gasto, alertas |
+| **Ventas** | Panel (cobrado/pendiente, precio medio por kg, ranking de clientes), registro de ventas con cobro parcial, cuentas por cobrar con antigüedad y botón *Registrar cobro* |
+| **Gastos** | Panel unificado (gastos, jornales, semillas, abonos, labores, incidencias) por concepto, terreno, mes y proveedor; cuentas por pagar con *Marcar pagado* |
+| **Producción** | Costos y producción: kg cosechados/vendidos/stock, rendimiento kg/ha, costo por kg y por ha, margen y punto de equilibrio **por terreno** (centros de costo), estructura del costo por kg |
+| **Contabilidad** | Partida doble automática: estado de resultados, balance general, flujo de caja, libro diario, libro mayor, balance de comprobación, asientos manuales (con plantillas) y plan de cuentas |
+| **Socios** | Capital por socio: aportes, retiros, % de participación y resultado asignado |
+| **Reportes** | Reportes filtrables y exportables a CSV |
+
+Todos los paneles tienen filtro de periodo (mes, trimestre, año, 12 meses o fechas libres) y exportación CSV.
+
+## Cómo funciona la contabilidad
+
+No hace falta registrar nada dos veces: cada registro operativo genera su asiento automáticamente (en memoria, sin modificar los datos):
+
+- **Venta** → Debe Caja/Bancos (cobrado) + Cuentas por cobrar (pendiente) · Haber Ventas
+- **Aportación** → Debe Caja/Bancos · Haber Capital del socio (las aportaciones son capital, **no ingresos**)
+- **Gasto** → Debe cuenta según categoría · Haber Caja/Bancos o Proveedores por pagar
+- **Semillas / abonos / agroquímicos** → Debe costo de producción · Haber Caja/Bancos
+- **Jornal** → Debe Mano de obra · Haber Caja (pagado) o Jornales por pagar
+- **Labor / incidencia con coste** → Debe Labores / Pérdidas · Haber Caja (se puede desactivar en Configuración)
+
+Préstamos, retiros de socios, compras de equipos y ajustes se registran como **asientos manuales** (nodo `accountingEntries`).
+
+Las cantidades se convierten a kg (libra, arroba, quintal, tonelada, saco configurable) para los indicadores de producción.
+
+## Datos
+
+Se conservan todas las rutas y campos de la v2 (`sales`, `expenses`, `harvests`, `workLogs`, …). Nuevos nodos/campos opcionales:
+
+- `accountingEntries` – asientos manuales
+- `sales.paidAmount`, `sales.invoiceNumber` – cobros parciales
+- `expenses.paymentStatus` – PAGADO / PENDIENTE (los registros antiguos cuentan como pagados)
+- `seeds.paymentMethod`, `agriculturalProducts.paymentMethod`
+- `appSettings.kgPerSack`, `referencePricePerKg`, `productionGoalKg`, `includeActivityCosts`, `includeIncidentCosts`
+
+Eliminar un registro lo **archiva** (`deleted: true`); no se borra físicamente.
+
+## ⚠️ Reglas de Firebase
+
+`firebase/database.rules.json` incluye reglas para `partners`, `appSettings` y `accountingEntries`, que faltaban (por eso no se podían guardar socios, configuración ni asientos). Hay que **publicarlas** en Firebase Console → Realtime Database → Reglas.
 
 ## Estructura
+
+```
+index.html            Interfaz
+styles.css            Estilos
+js/config.js          Firebase, navegación y definición de entidades
+js/ledger.js          Motor contable y de costos
+js/app.js             Núcleo: sesión, listas, formularios, administración
+js/views.js           Paneles: inicio, ventas, gastos, producción, contabilidad, socios
+js/report.js          Reportes
+js/register.js        Registro de usuarios (rol SOCIO)
+service-worker.js     Funcionamiento sin conexión
+```
+
+## Tecnologías
+
+Firebase Authentication + Realtime Database (compat 10.x), Cloudinary (archivos), HTML/CSS/JavaScript sin dependencias adicionales (gráficos en SVG propio).

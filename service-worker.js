@@ -1,13 +1,15 @@
 // Malanga – service worker
-// Rättat: listan innehöll filer som inte finns (js/config.js m.fl.), vilket gjorde att installationen misslyckades.
-// Strategi: nätverk först (alltid senaste versionen), cache som reserv när du är offline.
-const CACHE_NAME = 'malanga-v3';
+// Estrategia: red primero (siempre la última versión) y caché como reserva sin conexión.
+const CACHE_NAME = 'malanga-v4';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './styles.css',
+  './js/config.js',
+  './js/ledger.js',
   './js/app.js',
+  './js/views.js',
   './js/register.js',
   './js/report.js',
   './icons/icon-192.png',
@@ -17,7 +19,7 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      // Varje fil cachas för sig – en saknad fil stoppar inte installationen
+      // Cada archivo se cachea por separado: uno que falte no detiene la instalación
       Promise.all(APP_SHELL.map((url) => cache.add(url).catch(() => null)))
     )
   );
@@ -35,7 +37,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Firebase, Cloudinary och andra API:er ska aldrig cachas här
+  // Firebase, Cloudinary y otras API nunca se cachean aquí
   if (url.origin !== self.location.origin) return;
   event.respondWith(
     fetch(req)
