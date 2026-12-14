@@ -74,7 +74,7 @@
     var email = document.getElementById('register-email').value.trim();
     var password = document.getElementById('register-password').value;
     var passwordConfirm = document.getElementById('register-password-confirm').value;
-    var role = document.getElementById('register-role').value;
+    var role = 'SOCIO';
 
     // Validaciones
     if (!name) {
@@ -137,7 +137,7 @@
           uid: user.uid,
           name: name,
           email: email,
-          role: role || 'SOCIO',
+          role: 'SOCIO', // el rol ADMIN solo lo asigna un administrador
           active: true,
           createdAt: firebase.database.ServerValue.TIMESTAMP,
           updatedAt: firebase.database.ServerValue.TIMESTAMP

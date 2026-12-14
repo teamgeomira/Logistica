@@ -12,18 +12,19 @@
   // Verificar si ya existe la sección para evitar duplicados
   var exists = window.NAV_SECTIONS.some(function(s) { return s.id === 'reportes'; });
   if (!exists) {
-    window.NAV_SECTIONS.push({
+    var adminIdx = window.NAV_SECTIONS.findIndex(function(s) { return s.id === 'admin'; });
+    window.NAV_SECTIONS.splice(adminIdx < 0 ? window.NAV_SECTIONS.length : adminIdx, 0, {
       id: 'reportes',
       label: 'Reportes',
       icon: '📊',
       type: 'group',
       children: [
-        { id: 'report-financiero', label: 'Financiero', icon: '💰' },
-        { id: 'report-produccion', label: 'Producción', icon: '🌾' },
-        { id: 'report-cultivo', label: 'Cultivo', icon: '🌱' },
-        { id: 'report-trabajadores', label: 'Trabajadores', icon: '👤' },
-        { id: 'report-ventas', label: 'Ventas', icon: '🛒' },
-        { id: 'report-auditoria', label: 'Auditoría', icon: '🧾' }
+        { id: 'report-financiero', label: 'Financiero', icon: '💰', type: 'view' },
+        { id: 'report-produccion', label: 'Producción', icon: '🌾', type: 'view' },
+        { id: 'report-cultivo', label: 'Cultivo', icon: '🌱', type: 'view' },
+        { id: 'report-trabajadores', label: 'Trabajadores', icon: '👤', type: 'view' },
+        { id: 'report-ventas', label: 'Ventas', icon: '🛒', type: 'view' },
+        { id: 'report-auditoria', label: 'Auditoría', icon: '🧾', type: 'view' }
       ]
     });
   }
@@ -92,9 +93,6 @@
   // ================================================================
 
   function renderReports() {
-    var main = document.getElementById('main-content');
-    if (!main) return;
-
     // Determinar qué reporte mostrar
     var reportId = reportState.activeReport;
 
@@ -103,17 +101,6 @@
     html += '  <div class="page-header">';
     html += '    <h1 class="page-title">📊 Reportes</h1>';
     html += '    <p class="page-subtitle">Análisis detallado de la información del proyecto</p>';
-    html += '  </div>';
-
-    // Barra de navegación secundaria (pestañas)
-    html += '  <div class="subnav">';
-    var children = window.NAV_SECTIONS.find(function(s) { return s.id === 'reportes'; }).children;
-    children.forEach(function(child) {
-      var active = child.id === reportId ? 'active' : '';
-      html += '<button class="chip ' + active + '" data-report="' + child.id + '">';
-      html += child.icon + ' ' + child.label;
-      html += '</button>';
-    });
     html += '  </div>';
 
     // Filtros comunes
@@ -189,10 +176,7 @@
 
     html += '</div>';
 
-    main.innerHTML = html;
-
-    // Bindings de eventos
-    bindReportEvents();
+    return html;
   }
 
   // ================================================================
@@ -266,11 +250,14 @@
     var totalWorkLogs = workLogs.reduce(function(s, r) { return s + (Number(r.amount) || 0); }, 0);
     var totalActivities = activities.reduce(function(s, r) { return s + (Number(r.cost) || 0); }, 0);
     var totalIncidents = incidents.reduce(function(s, r) { return s + (Number(r.cost) || 0); }, 0);
+    var cfgL = window.Ledger ? window.Ledger.settings() : {};
+    if (cfgL.includeActivityCosts === false) totalActivities = 0;
+    if (cfgL.includeIncidentCosts === false) totalIncidents = 0;
     var totalGastos = totalExpenses + totalSeeds + totalProducts + totalWorkLogs + totalActivities + totalIncidents;
 
     var totalContributions = contributions.reduce(function(s, r) { return s + (Number(r.amount) || 0); }, 0);
     var totalSales = sales.reduce(function(s, r) { return s + (Number(r.total) || 0); }, 0);
-    var totalIngresos = totalContributions + totalSales;
+    var totalIngresos = totalSales; // las aportaciones son capital de los socios, no ingresos
 
     var balance = totalIngresos - totalGastos;
 
@@ -290,9 +277,10 @@
     // Construir HTML
     var html = '<div class="report-financiero">';
     html += '  <div class="report-summary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.75rem;margin-bottom:1.5rem;">';
-    html += '    <div class="stat-card"><div class="stat-label">Ingresos totales</div><div class="stat-value" style="color:var(--success);">' + window.formatMoney(totalIngresos) + '</div></div>';
+    html += '    <div class="stat-card"><div class="stat-label">Aportaciones de socios (capital)</div><div class="stat-value">' + window.formatMoney(totalContributions) + '</div></div>';
+    html += '    <div class="stat-card"><div class="stat-label">Ingresos por ventas</div><div class="stat-value" style="color:var(--success);">' + window.formatMoney(totalIngresos) + '</div></div>';
     html += '    <div class="stat-card"><div class="stat-label">Gastos totales</div><div class="stat-value" style="color:var(--danger);">' + window.formatMoney(totalGastos) + '</div></div>';
-    html += '    <div class="stat-card"><div class="stat-label">Balance</div><div class="stat-value" style="color:' + (balance >= 0 ? 'var(--success)' : 'var(--danger)') + ';">' + window.formatMoney(balance) + '</div></div>';
+    html += '    <div class="stat-card"><div class="stat-label">Resultado (ventas − gastos)</div><div class="stat-value" style="color:' + (balance >= 0 ? 'var(--success)' : 'var(--danger)') + ';">' + window.formatMoney(balance) + '</div></div>';
     html += '  </div>';
 
     // Tabla de detalle de gastos por categoría
@@ -313,11 +301,11 @@
 
     // Tabla de ingresos
     html += '  <div style="margin-bottom:1.5rem;">';
-    html += '    <h3 style="font-size:1rem;font-weight:700;margin-bottom:0.5rem;">💰 Ingresos</h3>';
+    html += '    <h3 style="font-size:1rem;font-weight:700;margin-bottom:0.5rem;">💰 Ingresos y aportes de capital</h3>';
     html += '    <div class="list-container">';
     html += '      <div class="list-header"><div class="header-cell">Concepto</div><div class="header-cell" style="text-align:right;">Monto</div></div>';
-    html += '      <div class="list-item"><div class="list-main"><span class="item-text">Aportaciones</span></div><div class="item-number">' + window.formatMoney(totalContributions) + '</div></div>';
-    html += '      <div class="list-item"><div class="list-main"><span class="item-text">Ventas</span></div><div class="item-number">' + window.formatMoney(totalSales) + '</div></div>';
+    html += '      <div class="list-item"><div class="list-main"><span class="item-text">Aportaciones de socios (capital, no es ingreso)</span></div><div class="item-number">' + window.formatMoney(totalContributions) + '</div></div>';
+    html += '      <div class="list-item"><div class="list-main"><span class="item-text">Ventas (ingreso)</span></div><div class="item-number">' + window.formatMoney(totalSales) + '</div></div>';
     html += '    </div>';
     html += '  </div>';
 
@@ -327,7 +315,7 @@
     seeds.forEach(function(r) { allMovements.push({ fecha: r.date, concepto: 'Semilla: ' + (r.variety || ''), monto: -Number(r.total) || 0, tipo: 'Gasto' }); });
     products.forEach(function(r) { allMovements.push({ fecha: r.date, concepto: 'Producto: ' + (r.product || ''), monto: -Number(r.total) || 0, tipo: 'Gasto' }); });
     workLogs.forEach(function(r) { allMovements.push({ fecha: r.date, concepto: 'Jornal: ' + (r.activity || ''), monto: -Number(r.amount) || 0, tipo: 'Gasto' }); });
-    contributions.forEach(function(r) { allMovements.push({ fecha: r.date, concepto: 'Aportación', monto: Number(r.amount) || 0, tipo: 'Ingreso' }); });
+    contributions.forEach(function(r) { allMovements.push({ fecha: r.date, concepto: 'Aportación de socio', monto: Number(r.amount) || 0, tipo: 'Capital' }); });
     sales.forEach(function(r) { allMovements.push({ fecha: r.date, concepto: 'Venta a ' + (r.customer || ''), monto: Number(r.total) || 0, tipo: 'Ingreso' }); });
 
     allMovements.sort(function(a, b) { return (b.fecha || '').localeCompare(a.fecha || ''); });
@@ -744,7 +732,7 @@
         reportState.activeReport = reportId;
         // Actualizar estado de filtros desde los inputs
         updateFiltersFromUI();
-        renderReports();
+        window.App.go(reportId);
       });
     });
 
@@ -753,7 +741,7 @@
     if (applyBtn) {
       applyBtn.addEventListener('click', function() {
         updateFiltersFromUI();
-        renderReports();
+        window.App.renderNow();
       });
     }
 
@@ -768,7 +756,7 @@
         var partnerSelect = document.getElementById('report-filter-partner');
         if (partnerSelect) partnerSelect.value = '';
         reportState.filters = { fechaDesde: '', fechaHasta: '', landId: '', partnerId: '', workerId: '' };
-        renderReports();
+        window.App.renderNow();
       });
     }
 
@@ -786,7 +774,7 @@
         if (e.key === 'Enter') {
           e.preventDefault();
           updateFiltersFromUI();
-          renderReports();
+          window.App.renderNow();
         }
       });
     });
@@ -1020,52 +1008,12 @@
   // 13. SOBRESCRIBIR renderCurrentView PARA INCLUIR REPORTES
   // ================================================================
 
-  // Guardar la función original
-  var originalRenderCurrentView = window.renderCurrentView;
-
-  // Nueva función que maneja reportes
-  window.renderCurrentView = function() {
-    // Determinar la sección actual a partir de la navegación activa
-    var activeItem = document.querySelector('.nav-item.active');
-    var activeId = activeItem ? activeItem.dataset.section : null;
-    // Si no hay activo, usar state.currentSection (puede estar en el closure)
-    // Como state no está expuesto, usamos el valor de la variable global window.__state si existe
-    // o intentamos obtener de otro modo. Por simplicidad, usamos el valor guardado en reportState.
-    // Pero necesitamos saber si estamos en reportes. Podemos usar la URL o el estado.
-    // Como no podemos acceder a state, usamos un truco: si activeId es 'reportes' o un hijo de reportes,
-    // renderizamos reportes. Para ello, necesitamos conocer los hijos de reportes.
-    var reportChildren = window.NAV_SECTIONS.find(function(s) { return s.id === 'reportes'; });
-    var isReport = false;
-    if (reportChildren && reportChildren.children) {
-      isReport = reportChildren.children.some(function(c) { return c.id === activeId; });
-    }
-    if (activeId === 'reportes') isReport = true;
-
-    if (isReport) {
-      // Actualizar el estado interno con el reporte activo
-      if (activeId && activeId !== 'reportes') {
-        reportState.activeReport = activeId;
-      } else if (activeId === 'reportes') {
-        // Si es la sección padre, elegir el primer reporte
-        if (reportChildren && reportChildren.children.length > 0) {
-          reportState.activeReport = reportChildren.children[0].id;
-        }
-      }
-      renderReports();
-    } else {
-      // Llamar a la función original
-      originalRenderCurrentView();
-    }
-  };
-
-  // También necesitamos que al hacer clic en un item de navegación se actualice correctamente,
-  // pero los eventos ya están manejados en app.js. Simplemente forzamos una re-renderización de la navegación
-  // para que los nuevos items aparezcan.
-
-  // Forzar render de navegación
-  if (typeof window.renderNavigation === 'function') {
-    window.renderNavigation();
-  }
+  window.NAV_SECTIONS.find(function(sec) { return sec.id === 'reportes'; }).children.forEach(function(child) {
+    window.App.registerView(child.id, function() {
+      reportState.activeReport = child.id;
+      return renderReports();
+    }, function() { bindReportEvents(); });
+  });
 
   console.log('✅ Módulo de reportes cargado correctamente');
 
