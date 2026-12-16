@@ -1,6 +1,6 @@
 // Malanga – service worker
 // Estrategia: red primero (siempre la última versión) y caché como reserva sin conexión.
-const CACHE_NAME = 'malanga-v4';
+const CACHE_NAME = 'malanga-v5';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const APP_SHELL = [
   './js/ledger.js',
   './js/app.js',
   './js/views.js',
+  './js/integrity.js',
   './js/register.js',
   './js/report.js',
   './icons/icon-192.png',

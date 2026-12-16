@@ -1,4 +1,4 @@
-# 🌱 Malanga – Gestión agrícola colaborativa (v3)
+# 🌱 Malanga – Gestión agrícola colaborativa (v3.1)
 
 Aplicación web (PWA) para gestionar siembra, cultivo, cosecha, ventas, gastos, costos y contabilidad de un proyecto de malanga entre socios, con sincronización en tiempo real (Firebase).
 
@@ -11,7 +11,9 @@ Aplicación web (PWA) para gestionar siembra, cultivo, cosecha, ventas, gastos, 
 | **Gastos** | Panel unificado (gastos, jornales, semillas, abonos, labores, incidencias) por concepto, terreno, mes y proveedor; cuentas por pagar con *Marcar pagado* |
 | **Producción** | Costos y producción: kg cosechados/vendidos/stock, rendimiento kg/ha, costo por kg y por ha, margen y punto de equilibrio **por terreno** (centros de costo), estructura del costo por kg |
 | **Contabilidad** | Partida doble automática: estado de resultados, balance general, flujo de caja, libro diario, libro mayor, balance de comprobación, asientos manuales (con plantillas) y plan de cuentas |
-| **Socios** | Capital por socio: aportes, retiros, % de participación y resultado asignado |
+| **Socios** | Capital por socio (aportes en dinero y en especie, retiros, % de participación, resultado asignado) y **destino de los aportes**: cuánto aportó cada socio a cada terreno/proyecto y en qué se usó |
+| **Activos fijos** | Maquinaria, riego, vehículos, construcciones, terrenos propios; depreciación lineal mensual automática, venta o baja con ganancia/pérdida |
+| **Enlaces y datos** | Detecta enlaces rotos (socio, terreno o trabajador inexistente o archivado) y los repara sin borrar registros; vincula aportes sin terreno; copia de seguridad JSON |
 | **Reportes** | Reportes filtrables y exportables a CSV |
 
 Todos los paneles tienen filtro de periodo (mes, trimestre, año, 12 meses o fechas libres) y exportación CSV.
@@ -35,7 +37,8 @@ Las cantidades se convierten a kg (libra, arroba, quintal, tonelada, saco config
 
 Se conservan todas las rutas y campos de la v2 (`sales`, `expenses`, `harvests`, `workLogs`, …). Nuevos nodos/campos opcionales:
 
-- `accountingEntries` – asientos manuales
+- `contributions.landId`, `contributions.destination` – a dónde va cada aporte
+- `expenses.costType` – COSTO (producción) / GASTO (operativo); vacío = según la categoría
 - `sales.paidAmount`, `sales.invoiceNumber` – cobros parciales
 - `expenses.paymentStatus` – PAGADO / PENDIENTE (los registros antiguos cuentan como pagados)
 - `seeds.paymentMethod`, `agriculturalProducts.paymentMethod`
@@ -43,9 +46,14 @@ Se conservan todas las rutas y campos de la v2 (`sales`, `expenses`, `harvests`,
 
 Eliminar un registro lo **archiva** (`deleted: true`); no se borra físicamente.
 
-## ⚠️ Reglas de Firebase
+## Reglas de Firebase
 
-`firebase/database.rules.json` incluye reglas para `partners`, `appSettings` y `accountingEntries`, que faltaban (por eso no se podían guardar socios, configuración ni asientos). Hay que **publicarlas** en Firebase Console → Realtime Database → Reglas.
+La base de datos es compartida con otras apps, así que **las reglas no se modifican**. Los datos nuevos que no tienen nodo propio en las reglas se guardan dentro de `projects/malanga-app/` (escribible por administradores):
+
+- `projects/malanga-app/partners` – fichas de socios
+- `projects/malanga-app/fixedAssets` – activos fijos
+- `projects/malanga-app/accountingEntries` – asientos manuales
+- `projects/malanga-app/settings` – configuración (se lee también el antiguo `appSettings` si existe)
 
 ## Estructura
 
@@ -55,7 +63,8 @@ styles.css            Estilos
 js/config.js          Firebase, navegación y definición de entidades
 js/ledger.js          Motor contable y de costos
 js/app.js             Núcleo: sesión, listas, formularios, administración
-js/views.js           Paneles: inicio, ventas, gastos, producción, contabilidad, socios
+js/views.js           Paneles: inicio, ventas, gastos, producción, contabilidad, socios, activos
+js/integrity.js       Reparación de enlaces rotos y copia de seguridad
 js/report.js          Reportes
 js/register.js        Registro de usuarios (rol SOCIO)
 service-worker.js     Funcionamiento sin conexión
