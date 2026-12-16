@@ -94,7 +94,7 @@
   window.state = state;
 
   var ENTITIES = ['users', 'lands', 'expenses', 'contributions', 'workers', 'workLogs', 'seeds', 'agriculturalProducts',
-    'cropActivities', 'incidents', 'harvests', 'sales', 'journal', 'attachments', 'auditLogs', 'partners', 'appSettings', 'accountingEntries'];
+    'cropActivities', 'incidents', 'harvests', 'sales', 'journal', 'attachments', 'auditLogs', 'partners', 'appSettings', 'accountingEntries', 'fixedAssets'];
 
   var VIEWS = {};
   var App = window.App = {
@@ -233,14 +233,24 @@
     if (!value) return '';
     var src = field.optionsFrom, d = state.data[src] || {};
     var r = d[value] || (src === 'partners' ? (state.data.users || {})[value] : null);
-    return r ? (r.name || r.email || r.product || value) : '—';
+    return r ? (r.name || r.email || r.product || value) + (r.deleted ? ' (archivado)' : '') : '⚠ enlace roto';
   }
-  var TAG_CLASS = { ACTIVO: 'success', COBRADO: 'success', RESOLVED: 'success', PAGADO: 'success', ALTA: 'success', FINALIZADO: 'muted',
+  function refBroken(field, value) {
+    if (!value) return false;
+    var src = field.optionsFrom, r = (state.data[src] || {})[value] || (src === 'partners' ? (state.data.users || {})[value] : null);
+    return !r || !!r.deleted;
+  }
+  App.refName = refName; App.refBroken = refBroken;
+  var TAG_CLASS = { COSTO: 'warning', GASTO: 'danger', EN_USO: 'success', VENDIDO: 'muted', BAJA: 'muted', ACTIVO: 'success', COBRADO: 'success', RESOLVED: 'success', PAGADO: 'success', ALTA: 'success', FINALIZADO: 'muted',
     PENDIENTE: 'warning', PARCIAL: 'info', IN_PROGRESS: 'info', PLANIFICADO: 'info', MEDIA: 'warning', OPEN: 'danger', INACTIVO: 'muted', BAJA: 'danger' };
 
   function cellHtml(config, name, rec) {
     var field = fieldOf(config, name), v = rec[name];
-    if (field && field.optionsFrom) return esc(refName(field, v));
+    if (field && field.optionsFrom) {
+      if (refBroken(field, v)) return '<a href="#integridad" data-section="integridad" class="tag danger" title="El registro enlazado no existe o está archivado. Toca para reparar.">' + esc(refName(field, v)) + '</a>';
+      return v ? esc(refName(field, v)) : '<span class="muted">—</span>';
+    }
+    if (name === 'costType' && !v && rec.category && window.Ledger) { var c = Ledger.expenseClass(rec); return '<span class="tag ' + (c === 'COSTO' ? 'warning' : 'danger') + '" title="Clasificado automáticamente por la categoría">' + (c === 'COSTO' ? 'COSTO' : 'GASTO') + ' · auto</span>'; }
     if (v === undefined || v === null || v === '') return '<span class="muted">—</span>';
     if (field && field.type === 'date') return window.formatDate(v);
     if (field && field.type === 'checkbox') return v ? '<span class="tag success">Sí</span>' : '<span class="tag warning">No</span>';
@@ -255,6 +265,7 @@
     var ui = state.listUI[entity] || {};
     var dateField = config.dateField || 'date';
     var recs = Ledger.records(entity);
+    if (ui.cls && entity === 'expenses') recs = recs.filter(function (r) { return Ledger.expenseClass(r) === ui.cls; });
     if (ui.from || ui.to) recs = recs.filter(function (r) { return Ledger.inRange(String(r[dateField] || '').slice(0, 10), ui.from, ui.to); });
     if (ui.q) {
       var q = ui.q.toLowerCase();
@@ -293,6 +304,9 @@
       '<button class="btn btn-secondary btn-sm" data-export="' + entity + '">⬇️ CSV</button>' +
       (canCreate ? '<button class="btn btn-primary btn-sm" data-action="new" data-entity="' + entity + '">＋ Nuevo</button>' : '') + '</div></div>';
 
+    if (config.filterField === 'costType') {
+      h += '<div class="subnav">' + [['', 'Todos'], ['COSTO', '🌱 Costos de producción'], ['GASTO', '🧰 Gastos operativos']].map(function (x) { return '<button class="chip sm' + ((ui.cls || '') === x[0] ? ' active' : '') + '" data-list-cls="' + entity + ':' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    }
     h += '<div class="toolbar"><div class="search-box"><span class="search-icon">🔍</span><input type="search" data-keep="q-' + entity + '" data-list-q="' + entity + '" value="' + esc(ui.q || '') + '" placeholder="Buscar en ' + config.label.toLowerCase() + '…"></div>';
     if (hasDate) h += '<label class="mini-field">Desde<input type="date" data-list-from="' + entity + '" value="' + esc(ui.from || '') + '"></label><label class="mini-field">Hasta<input type="date" data-list-to="' + entity + '" value="' + esc(ui.to || '') + '"></label>' + (ui.from || ui.to || ui.q ? '<button class="btn btn-ghost btn-sm" data-list-clear="' + entity + '">Limpiar</button>' : '');
     h += '</div>';
@@ -457,6 +471,12 @@
       var st = form.querySelector('[name="paymentStatus"]'), pg = form.querySelector('[data-field="paidAmount"]');
       if (st && pg) pg.style.display = st.value === 'PARCIAL' ? '' : 'none';
     }
+    if (entity === 'fixedAssets') {
+      var src = form.querySelector('[name="source"]'), stt = form.querySelector('[name="status"]');
+      var show = function (n, on) { var el = form.querySelector('[data-field="' + n + '"]'); if (el) el.style.display = on ? '' : 'none'; };
+      show('partnerId', src && src.value === 'APORTE_SOCIO');
+      show('disposalDate', stt && stt.value !== 'EN_USO'); show('saleValue', stt && stt.value === 'VENDIDO');
+    }
   }
 
   function showForm(entity, record, preset) {
@@ -465,7 +485,7 @@
     var isEdit = !!record;
     var modal = openModal(
       '<div class="modal-header"><div class="modal-title">' + config.icon + ' ' + (isEdit ? 'Editar ' : 'Nuevo ') + config.singular.toLowerCase() + '</div><button class="modal-close" data-dismiss="modal" aria-label="Cerrar">×</button></div>' +
-      '<form id="entity-form" novalidate><div class="modal-body">' + buildFormFields(entity, record || preset) + '</div>' +
+      '<form id="entity-form" novalidate><div class="modal-body">' + (config.formNote ? '<div class="notice info">ℹ️ ' + esc(config.formNote) + '</div>' : '') + buildFormFields(entity, record || preset) + '</div>' +
       '<div class="form-actions"><button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-primary">💾 Guardar</button></div></form>', { wide: config.fields.length > 6 });
     var form = modal.querySelector('#entity-form');
     form.addEventListener('input', function () { recalc(entity, form); });
@@ -496,7 +516,7 @@
     var fd = new FormData(form), data = {};
     config.fields.forEach(function (f) {
       var v = fd.get(f.name);
-      if (f.type === 'number') v = v !== '' && v !== null ? Number(v) : 0;
+      if (f.type === 'number') v = v !== '' && v !== null ? Number(v) : (f.allowEmpty ? '' : 0);
       else if (f.type === 'checkbox') v = fd.get(f.name) === 'on';
       else v = v == null ? '' : String(v).trim();
       data[f.name] = v;
@@ -505,6 +525,11 @@
       if (data.paymentStatus === 'COBRADO') data.paidAmount = data.total;
       else if (data.paymentStatus === 'PENDIENTE') data.paidAmount = 0;
       else if (data.paidAmount > data.total) { showToast('⚠️ El importe cobrado no puede superar el total'); return; }
+    }
+    if (entity === 'fixedAssets') {
+      if (data.source === 'APORTE_SOCIO' && !data.partnerId) { showToast('⚠️ Indica qué socio aporta el activo'); return; }
+      if (data.status !== 'EN_USO' && !data.disposalDate) { showToast('⚠️ Indica la fecha de venta o baja'); return; }
+      if (data.source !== 'APORTE_SOCIO') data.partnerId = data.partnerId || '';
     }
     if (data.partnerId && entity === 'contributions') { var p = (state.data.partners || {})[data.partnerId] || (state.data.users || {})[data.partnerId]; if (p) data.partnerName = p.name || p.email; }
     data.projectId = (record && record.projectId) || window.APP_CONFIG.defaultProjectId;
@@ -601,6 +626,9 @@
     var logs = Object.values(state.data.auditLogs || {}).filter(function (l) { return l && l.timestamp; }).sort(function (a, b) { return b.timestamp - a.timestamp; });
     if (ui.q) { var q = ui.q.toLowerCase(); logs = logs.filter(function (l) { return [l.userName, l.action, l.entity, l.description].join(' ').toLowerCase().indexOf(q) !== -1; }); }
     var h = '<div class="page-header"><div><h1 class="page-title">🧾 Auditoría</h1><p class="page-subtitle">Historial de cambios (' + logs.length + ')</p></div></div>';
+    if (config.filterField === 'costType') {
+      h += '<div class="subnav">' + [['', 'Todos'], ['COSTO', '🌱 Costos de producción'], ['GASTO', '🧰 Gastos operativos']].map(function (x) { return '<button class="chip sm' + ((ui.cls || '') === x[0] ? ' active' : '') + '" data-list-cls="' + entity + ':' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    }
     h += '<div class="toolbar"><div class="search-box"><span class="search-icon">🔍</span><input type="search" data-keep="q-audit" id="audit-q" value="' + esc(ui.q || '') + '" placeholder="Buscar por usuario, acción o descripción…"></div></div>';
     if (!logs.length) return h + emptyState('📭', 'Sin registros', '');
     var ACT = { create: ['success', 'Creó'], update: ['info', 'Modificó'], delete: ['danger', 'Eliminó'], register: ['info', 'Registro'] };
@@ -731,19 +759,20 @@
   function closeSidebar() { var s = document.getElementById('sidebar'), o = document.getElementById('sidebar-overlay'); if (s) s.classList.remove('open'); if (o) o.classList.remove('visible'); }
 
   function showQuickMenu() {
-    var items = [['sales', 'Venta'], ['expenses', 'Gasto'], ['workLogs', 'Jornal'], ['harvests', 'Cosecha'], ['seeds', 'Semilla'], ['agriculturalProducts', 'Abono/producto'], ['cropActivities', 'Labor'], ['contributions', 'Aportación'], ['incidents', 'Incidencia'], ['journal', 'Nota de bitácora']];
+    var items = [['sales', 'Venta'], ['expenses', 'Gasto'], ['workLogs', 'Jornal'], ['harvests', 'Cosecha'], ['seeds', 'Semilla'], ['agriculturalProducts', 'Abono/producto'], ['cropActivities', 'Labor'], ['contributions', 'Aportación'], ['fixedAssets', 'Activo fijo'], ['incidents', 'Incidencia'], ['journal', 'Nota de bitácora']];
     var m = openModal('<div class="modal-header"><div class="modal-title">⚡ Registro rápido</div><button class="modal-close" data-dismiss="modal">×</button></div><div class="modal-body"><div class="quick-grid">' +
       items.map(function (i) { return '<button class="quick-item" data-quick="' + i[0] + '"><span class="qi-icon">' + window.ENTITY_CONFIG[i[0]].icon + '</span><span class="qi-label">' + i[1] + '</span></button>'; }).join('') + '</div></div>');
     m.querySelectorAll('[data-quick]').forEach(function (b) { b.addEventListener('click', function () { showForm(b.dataset.quick); }); });
   }
 
   function handleGlobalClick(e) {
-    var t = e.target.closest('[data-action],[data-section],[data-toggle-group],[data-open-menu],[data-export],[data-sort],[data-list-clear]');
+    var t = e.target.closest('[data-action],[data-section],[data-toggle-group],[data-open-menu],[data-export],[data-sort],[data-list-clear],[data-list-cls]');
     if (!t) return;
     if (t.dataset.section) { e.preventDefault(); navigate(t.dataset.section); return; }
     if (t.dataset.toggleGroup) { t.parentNode.classList.toggle('open'); return; }
     if (t.dataset.openMenu) { openSidebar(); return; }
     if (t.dataset.export) { exportEntity(t.dataset.export); return; }
+    if (t.dataset.listCls !== undefined) { var pc = t.dataset.listCls.split(':'); state.listUI[pc[0]] = state.listUI[pc[0]] || {}; state.listUI[pc[0]].cls = pc[1]; renderCurrentView(); return; }
     if (t.dataset.listClear) { state.listUI[t.dataset.listClear] = { sort: state.listUI[t.dataset.listClear].sort, dir: state.listUI[t.dataset.listClear].dir }; renderCurrentView(); return; }
     if (t.dataset.sort) {
       var p = t.dataset.sort.split(':'), ui = state.listUI[p[0]] = state.listUI[p[0]] || {};

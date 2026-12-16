@@ -281,17 +281,17 @@
   // ================================================================
   // GASTOS
   // ================================================================
-  var SOURCE_LABEL = { expenses: 'Gastos generales', seeds: 'Semillas', agriculturalProducts: 'Abonos/productos', workLogs: 'Jornales', cropActivities: 'Labores', incidents: 'Incidencias', accountingEntries: 'Asientos manuales' };
+  var SOURCE_LABEL = { expenses: 'Gastos generales', seeds: 'Semillas', agriculturalProducts: 'Abonos/productos', workLogs: 'Jornales', cropActivities: 'Labores', incidents: 'Incidencias', fixedAssets: 'Depreciación de activos', accountingEntries: 'Asientos manuales' };
   App.registerView('panel-gastos', function () {
     var o = opts({ landId: state.periodLand || '' });
-    var entries = L.buildEntries(o), bySource = {}, byAcc = {}, byLand = {}, byMonth = {}, byProvider = {}, total = 0;
+    var entries = L.buildEntries(o), byAcc = {}, byLand = {}, byMonth = {}, byProvider = {}, tot = { costo: 0, gasto: 0 };
     entries.forEach(function (e) {
       e.lines.forEach(function (l) {
         var t = (L.ACC[l.account] || {}).type; if (t !== 'costo' && t !== 'gasto') return;
-        var v = l.debit - l.credit; total += v;
-        bySource[e.source] = (bySource[e.source] || 0) + v;
+        var v = l.debit - l.credit; tot[t] += v;
         byAcc[l.account] = (byAcc[l.account] || 0) + v;
-        var ln = e.landId ? L.nameOf('lands', e.landId) : 'Sin terreno'; byLand[ln] = (byLand[ln] || 0) + v;
+        var ln = e.landId ? L.nameOf('lands', e.landId) : 'Sin terreno';
+        byLand[ln] = byLand[ln] || { label: ln, costo: 0, gasto: 0 }; byLand[ln][t] += v;
         var m = (e.date || '').slice(0, 7); if (m) { byMonth[m] = byMonth[m] || { month: m, costo: 0, gasto: 0 }; byMonth[m][t] += v; }
       });
     });
@@ -299,21 +299,36 @@
       if (!r.provider || !L.inRange(L.recDate(r), o.from, o.to)) return;
       var v = Number(r.amount) || Number(r.total) || 0; byProvider[r.provider] = (byProvider[r.provider] || 0) + v;
     });
-    var is = L.incomeStatement(o), prod = L.production(o), pay = L.payables();
-    var h = header('📉', 'Panel de gastos y costos', periodText(), '<button class="btn btn-primary btn-sm" data-action="new" data-entity="expenses">＋ Gasto</button><button class="btn btn-secondary btn-sm" data-action="new" data-entity="workLogs">＋ Jornal</button>');
+    var total = tot.costo + tot.gasto, prod = L.production(o), pay = L.payables();
+    function accList(type) {
+      return Object.keys(byAcc).filter(function (k) { return (L.ACC[k] || {}).type === type && byAcc[k]; }).sort(function (x, y) { return byAcc[y] - byAcc[x]; })
+        .map(function (k, i) { return { label: L.ACC[k].name, value: L.round2(byAcc[k]), code: k, color: type === 'costo' ? '#e09f3e' : C_OUT }; });
+    }
+    var costos = accList('costo'), gastos = accList('gasto');
+    function listTable(items, sum) {
+      return table([{ label: 'Cuenta' }, { label: 'Concepto' }, { label: 'Importe', num: 1 }, { label: '%', num: 1 }],
+        items.map(function (c) { return ['<code>' + c.code + '</code>', esc(c.label), money(c.value), pct(sum ? c.value / sum * 100 : 0)]; }), ['', 'Total', money(sum), '100 %']);
+    }
+    var h = header('📉', 'Costos de producción vs. gastos operativos', periodText(), '<button class="btn btn-primary btn-sm" data-action="new" data-entity="expenses">＋ Gasto</button><button class="btn btn-secondary btn-sm" data-action="new" data-entity="workLogs">＋ Jornal</button>');
     h += periodBar({ land: true });
-    h += '<div class="kpi-grid">' + kpi('Total costos y gastos', money(total), entries.length + ' movimientos', 'neg', '💸') + kpi('Costo de producción', money(is.costos), pct(total ? is.costos / total * 100 : 0) + ' del total', '', '🌱') +
-      kpi('Gastos operativos', money(is.gastos), '', '', '🧰') + kpi('Mano de obra', money(byAcc['5.1.04'] || 0), pct(total ? (byAcc['5.1.04'] || 0) / total * 100 : 0), '', '👷') +
-      kpi('Costo por kg', prod.costPerKg ? money(prod.costPerKg) : '—', nf(prod.totalHarvestKg) + ' kg cosechados', '', '⚖️') + kpi('Pendiente de pago', money(pay.reduce(function (s, p) { return s + p.amount; }, 0)), pay.length + ' registros', pay.length ? 'warn' : '', '📮') + '</div>';
+    h += '<div class="kpi-grid">' + kpi('Costos de producción', money(tot.costo), pct(total ? tot.costo / total * 100 : 0) + ' del total · van al costo del kg', 'warn', '🌱') +
+      kpi('Gastos operativos', money(tot.gasto), pct(total ? tot.gasto / total * 100 : 0) + ' del total · administración y otros', 'neg', '🧰') +
+      kpi('Total', money(total), entries.length + ' movimientos', '', '💸') +
+      kpi('Costo de producción por kg', prod.totalHarvestKg ? money(tot.costo / prod.totalHarvestKg) : '—', nf(prod.totalHarvestKg) + ' kg cosechados', '', '⚖️') +
+      kpi('Costo total por kg', prod.costPerKg ? money(prod.costPerKg) : '—', 'Incluye gastos operativos', '', '🧮') +
+      kpi('Pendiente de pago', money(pay.reduce(function (s, p) { return s + p.amount; }, 0)), pay.length + ' registros', pay.length ? 'warn' : '', '📮') + '</div>';
     var months = Object.keys(byMonth).sort().map(function (k) { return byMonth[k]; });
-    h += '<div class="grid-2-1">' + card('Evolución mensual', barChart(months, [{ key: 'costo', label: 'Costo de producción', color: '#e09f3e' }, { key: 'gasto', label: 'Gastos operativos', color: C_OUT }])) +
-      card('Por origen', hbars(Object.keys(bySource).map(function (k) { return { label: SOURCE_LABEL[k] || k, value: L.round2(bySource[k]) }; }).sort(function (a, b) { return b.value - a.value; }))) + '</div>';
-    var comp = costComposition(byAcc);
-    CSV['gastos_por_cuenta'] = function () { return comp.map(function (c) { return { Cuenta: c.code, Concepto: c.label, Importe: dec(c.value), Porcentaje: dec(c.value / (total || 1) * 100) }; }); };
-    h += '<div class="grid-2">' + card('Por concepto contable <span class="card-actions">' + exportBtn('gastos_por_cuenta') + '</span>', hbars(comp)) +
-      card('Por terreno', hbars(Object.keys(byLand).map(function (k) { return { label: k, value: L.round2(byLand[k]) }; }).sort(function (a, b) { return b.value - a.value; }))) + '</div>';
+    h += card('Evolución mensual', barChart(months, [{ key: 'costo', label: 'Costos de producción', color: '#e09f3e' }, { key: 'gasto', label: 'Gastos operativos', color: C_OUT }]));
+    CSV['costos_produccion'] = function () { return costos.map(function (c) { return { Cuenta: c.code, Concepto: c.label, Importe: dec(c.value) }; }); };
+    CSV['gastos_operativos'] = function () { return gastos.map(function (c) { return { Cuenta: c.code, Concepto: c.label, Importe: dec(c.value) }; }); };
+    h += '<div class="grid-2">' + card('🌱 Costos de producción <span class="card-actions">' + exportBtn('costos_produccion') + '</span>', hbars(costos) + '<h4 class="sub-title">Detalle</h4>' + listTable(costos, tot.costo)) +
+      card('🧰 Gastos operativos <span class="card-actions">' + exportBtn('gastos_operativos') + '</span>', hbars(gastos) + '<h4 class="sub-title">Detalle</h4>' + listTable(gastos, tot.gasto)) + '</div>';
+    var lands = Object.values(byLand).sort(function (x, y) { return (y.costo + y.gasto) - (x.costo + x.gasto); });
+    h += card('Por terreno / proyecto', table([{ label: 'Terreno' }, { label: 'Costos de producción', num: 1 }, { label: 'Gastos operativos', num: 1 }, { label: 'Total', num: 1 }],
+      lands.map(function (x) { return [esc(x.label), money(x.costo), money(x.gasto), '<strong>' + money(x.costo + x.gasto) + '</strong>']; }), ['Total', money(tot.costo), money(tot.gasto), money(total)]));
     var provs = Object.keys(byProvider).map(function (k) { return { label: k, value: L.round2(byProvider[k]) }; }).sort(function (a, b) { return b.value - a.value; }).slice(0, 10);
     if (provs.length) h += card('Principales proveedores', hbars(provs));
+    h += '<p class="hint">Los gastos generales se clasifican por su categoría (p. ej. alquiler, semilla, riego = costo; alimentación, reparaciones, administración = gasto). Puedes cambiarlo en cada gasto con el campo "Clasificación". La depreciación de activos con terreno es costo; sin terreno, gasto.</p>';
     return h;
   });
 
@@ -383,7 +398,7 @@
     h += '<div class="kpi-grid">' + kpi('Ingresos', money(is.ingresos), '', 'pos', '📥') + kpi('Costos + gastos', money(is.costos + is.gastos), '', 'neg', '📤') + kpi('Resultado del periodo', money(is.resultado), 'Margen ' + pct(is.margenPct), is.resultado >= 0 ? 'pos' : 'neg', '🧮') +
       kpi('Activo total', money(bs.activo), 'Caja y bancos ' + money(cash), '', '🏦') + kpi('Pasivo', money(bs.pasivo), '', bs.pasivo ? 'warn' : '', '📮') + kpi('Patrimonio + resultado', money(bs.patrimonio + bs.resultado), bs.cuadra ? '✔ Balance cuadrado' : '✖ Revisar asientos', bs.cuadra ? 'pos' : 'neg', '⚖️') + '</div>';
     h += '<div class="grid-2-1">' + card('Saldo de caja acumulado', barChart(flow, [{ key: 'in', label: 'Entradas', color: C_IN }, { key: 'out', label: 'Salidas', color: C_OUT }], { line: { key: 'cumulative', label: 'Saldo', color: C_LINE } })) +
-      card('Accesos', '<div class="link-list">' + [['conta-resultados', '📑 Estado de resultados'], ['conta-balance', '⚖️ Balance general'], ['conta-flujo', '🌊 Flujo de caja'], ['conta-diario', '📔 Libro diario'], ['conta-mayor', '📚 Libro mayor'], ['conta-comprobacion', '✔️ Balance de comprobación'], ['accountingEntries', '✍️ Asientos manuales'], ['conta-socios', '🤝 Capital por socio']].map(function (x) { return '<a href="#' + x[0] + '" data-section="' + x[0] + '">' + x[1] + '<span>›</span></a>'; }).join('') + '</div>') + '</div>';
+      card('Accesos', '<div class="link-list">' + [['conta-resultados', '📑 Estado de resultados'], ['conta-balance', '⚖️ Balance general'], ['conta-flujo', '🌊 Flujo de caja'], ['conta-diario', '📔 Libro diario'], ['conta-mayor', '📚 Libro mayor'], ['conta-comprobacion', '✔️ Balance de comprobación'], ['accountingEntries', '✍️ Asientos manuales'], ['conta-socios', '🤝 Capital por socio'], ['fondos', '🧭 Destino de los aportes'], ['conta-activos', '🏗️ Activos fijos y depreciación']].map(function (x) { return '<a href="#' + x[0] + '" data-section="' + x[0] + '">' + x[1] + '<span>›</span></a>'; }).join('') + '</div>') + '</div>';
     h += '<div class="notice info">ℹ️ Cada venta, gasto, jornal, compra de semillas o abonos, labor con coste, incidencia con coste y aportación genera su asiento automáticamente. Para préstamos, retiros de socios, compras de equipos u otros ajustes usa <a href="#accountingEntries" data-section="accountingEntries">asientos manuales</a>.</div>';
     return h;
   });
@@ -434,17 +449,17 @@
   App.registerView('conta-flujo', function () {
     var o = opts(), flow = L.cashFlow(o), allBefore = o.from ? L.cashFlow({ to: prevDay(o.from) }) : [];
     var opening = allBefore.length ? allBefore[allBefore.length - 1].cumulative : 0;
-    var tin = 0, tout = 0, op = 0, fin = 0;
-    flow.forEach(function (m) { tin += m.in; tout += m.out; op += m.operativo; fin += m.financiacion; m.cumulative = L.round2(m.cumulative + opening); });
-    CSV['flujo_caja'] = function () { return flow.map(function (m) { return { Mes: m.month, Entradas: dec(m.in), Salidas: dec(m.out), Neto: dec(m.net), Operativo: dec(m.operativo), Financiacion: dec(m.financiacion), 'Saldo acumulado': dec(m.cumulative) }; }); };
+    var tin = 0, tout = 0, op = 0, fin = 0, inv = 0;
+    flow.forEach(function (m) { tin += m.in; tout += m.out; op += m.operativo; fin += m.financiacion; inv += m.inversion; m.cumulative = L.round2(m.cumulative + opening); });
+    CSV['flujo_caja'] = function () { return flow.map(function (m) { return { Mes: m.month, Entradas: dec(m.in), Salidas: dec(m.out), Neto: dec(m.net), Operativo: dec(m.operativo), Inversion: dec(m.inversion), Financiacion: dec(m.financiacion), 'Saldo acumulado': dec(m.cumulative) }; }); };
     var h = header('🌊', 'Flujo de caja', 'Efectivo y bancos · ' + periodText(), exportBtn('flujo_caja'));
     h += periodBar();
     h += '<div class="kpi-grid">' + kpi('Saldo inicial', money(opening), '', '', '🏁') + kpi('Entradas', money(tin), '', 'pos', '⬇️') + kpi('Salidas', money(tout), '', 'neg', '⬆️') +
-      kpi('Flujo operativo', money(op), 'Ventas cobradas − pagos', op >= 0 ? 'pos' : 'neg', '🌱') + kpi('Financiación', money(fin), 'Aportes de socios, préstamos', '', '🤝') + kpi('Saldo final', money(opening + tin - tout), '', opening + tin - tout >= 0 ? '' : 'neg', '🏦') + '</div>';
+      kpi('Flujo operativo', money(op), 'Ventas cobradas − pagos', op >= 0 ? 'pos' : 'neg', '🌱') + kpi('Inversión', money(inv), 'Compra y venta de activos fijos', '', '🏗️') + kpi('Financiación', money(fin), 'Aportes de socios, préstamos', '', '🤝') + kpi('Saldo final', money(opening + tin - tout), '', opening + tin - tout >= 0 ? '' : 'neg', '🏦') + '</div>';
     h += card('Entradas, salidas y saldo', barChart(flow, [{ key: 'in', label: 'Entradas', color: C_IN }, { key: 'out', label: 'Salidas', color: C_OUT }], { line: { key: 'cumulative', label: 'Saldo', color: C_LINE } }));
-    h += card('Detalle mensual', table([{ label: 'Mes' }, { label: 'Entradas', num: 1 }, { label: 'Salidas', num: 1 }, { label: 'Neto', num: 1 }, { label: 'Operativo', num: 1 }, { label: 'Financiación', num: 1 }, { label: 'Saldo', num: 1 }],
-      flow.map(function (m) { return [monthLabel(m.month), money(m.in), money(m.out), '<span class="' + (m.net >= 0 ? 'pos-text' : 'neg-text') + '">' + money(m.net) + '</span>', money(m.operativo), money(m.financiacion), '<strong>' + money(m.cumulative) + '</strong>']; }),
-      ['Total', money(tin), money(tout), money(tin - tout), money(op), money(fin), money(opening + tin - tout)]));
+    h += card('Detalle mensual', table([{ label: 'Mes' }, { label: 'Entradas', num: 1 }, { label: 'Salidas', num: 1 }, { label: 'Neto', num: 1 }, { label: 'Operativo', num: 1 }, { label: 'Inversión', num: 1 }, { label: 'Financiación', num: 1 }, { label: 'Saldo', num: 1 }],
+      flow.map(function (m) { return [monthLabel(m.month), money(m.in), money(m.out), '<span class="' + (m.net >= 0 ? 'pos-text' : 'neg-text') + '">' + money(m.net) + '</span>', money(m.operativo), money(m.inversion), money(m.financiacion), '<strong>' + money(m.cumulative) + '</strong>']; }),
+      ['Total', money(tin), money(tout), money(tin - tout), money(op), money(inv), money(fin), money(opening + tin - tout)]));
     return h;
   });
   function prevDay(d) { var x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); return iso(x); }
@@ -592,6 +607,68 @@
       ['Total', money(pa.totalAportes), money(pa.list.reduce(function (s, p) { return s + p.retiros; }, 0)), '100 %', money(pa.resultado), money(pa.list.reduce(function (s, p) { return s + p.saldo; }, 0))])) +
       card('Participación', donut(pa.list.map(function (p, i) { return { label: p.name, value: p.aportes || (pa.totalAportes ? 0 : 1), color: PALETTE[i % PALETTE.length] }; }))) + '</div>';
     h += '<p class="hint">La participación se calcula sobre el capital aportado (si nadie ha aportado aún, a partes iguales). Los retiros se registran con la plantilla "Retiro de socio" en Asientos manuales.</p>';
+    return h;
+  });
+
+  // ================================================================
+  // DESTINO DE LOS APORTES (¿a dónde va el dinero?)
+  // ================================================================
+  var DEST_LABEL = { CAPITAL_TRABAJO: 'Capital de trabajo', ALQUILER_TERRENO: 'Alquiler / compra de terreno', SIEMBRA_INSUMOS: 'Semillas e insumos', MANO_OBRA: 'Mano de obra', ACTIVO_FIJO: 'Compra de activo fijo', DEUDAS: 'Pago de deudas', OTRO: 'Otro', ESPECIE: 'Aporte en especie (activo)' };
+  App.registerView('fondos', function () {
+    var o = opts(), funds = L.fundsByLand(o), partners = L.records('partners');
+    var noLand = L.records('contributions').filter(function (c) { return !c.landId && L.inRange(L.recDate(c), o.from, o.to); });
+    var tA = 0, tI = 0, tV = 0, tS = 0; funds.forEach(function (f) { tA += f.aportes; tI += f.invertido; tV += f.ventas; tS += f.saldo; });
+    CSV['fondos_por_terreno'] = function () { return funds.map(function (f) { return { Terreno: f.name, Aportes: dec(f.aportes), Ventas: dec(f.ventas), 'Costos produccion': dec(f.costos), 'Gastos operativos': dec(f.gastos), 'Activos fijos': dec(f.activos), Invertido: dec(f.invertido), Saldo: dec(f.saldo) }; }); };
+    var h = header('🧭', 'Destino de los aportes', 'Cuánto aportó cada socio a cada terreno o proyecto y en qué se ha usado · ' + periodText(), exportBtn('fondos_por_terreno') + '<button class="btn btn-primary btn-sm" data-action="new" data-entity="contributions">＋ Aportación</button>');
+    h += periodBar();
+    if (noLand.length) h += '<div class="notice warning">⚠️ ' + noLand.length + ' aportaciones (' + money(noLand.reduce(function (s, c) { return s + (Number(c.amount) || 0); }, 0)) + ') no están vinculadas a ningún terreno y cuentan como <strong>fondo común</strong>. <a href="#integridad" data-section="integridad">Asignarlas ahora</a></div>';
+    h += '<div class="kpi-grid">' + kpi('Aportado', money(tA), 'Dinero y bienes de los socios', '', '🏦') + kpi('Ventas', money(tV), '', 'pos', '💰') + kpi('Invertido', money(tI), 'Costos + gastos + activos', 'neg', '💸') + kpi('Saldo por usar', money(tS), 'Aportes + ventas − invertido', tS >= 0 ? 'pos' : 'neg', '🧮') + '</div>';
+    h += card('Fondos por terreno / proyecto', table([{ label: 'Terreno / proyecto' }, { label: 'Aportes', num: 1 }, { label: 'Ventas', num: 1 }, { label: 'Costos producción', num: 1 }, { label: 'Gastos operativos', num: 1 }, { label: 'Activos fijos', num: 1 }, { label: 'Saldo', num: 1 }],
+      funds.map(function (f) { return ['<strong>' + esc(f.name) + '</strong>', money(f.aportes), money(f.ventas), money(f.costos), money(f.gastos), money(f.activos), '<span class="' + (f.saldo >= 0 ? 'pos-text' : 'neg-text') + '">' + money(f.saldo) + '</span>']; }),
+      ['Total', money(tA), money(tV), money(funds.reduce(function (s, f) { return s + f.costos; }, 0)), money(funds.reduce(function (s, f) { return s + f.gastos; }, 0)), money(funds.reduce(function (s, f) { return s + f.activos; }, 0)), money(tS)]));
+    // Matriz socio × terreno
+    var pids = {}; funds.forEach(function (f) { Object.keys(f.byPartner).forEach(function (p) { pids[p] = 1; }); });
+    var pl = Object.keys(pids);
+    if (pl.length) {
+      var heads = [{ label: 'Socio' }].concat(funds.filter(function (f) { return f.aportes; }).map(function (f) { return { label: esc(f.name), num: 1 }; })).concat([{ label: 'Total', num: 1 }]);
+      var fl = funds.filter(function (f) { return f.aportes; });
+      h += card('Aportes por socio y terreno', table(heads, pl.map(function (p) {
+        var tot = 0; var row = [esc(p ? L.nameOf('partners', p) : 'Sin socio')];
+        fl.forEach(function (f) { var v = f.byPartner[p] || 0; tot += v; row.push(v ? money(v) : '—'); });
+        row.push('<strong>' + money(tot) + '</strong>'); return row;
+      })));
+    }
+    var dest = {}; funds.forEach(function (f) { Object.keys(f.byDestination).forEach(function (d) { dest[d] = (dest[d] || 0) + f.byDestination[d]; }); });
+    h += '<div class="grid-2">' + card('Destino declarado de los aportes', hbars(Object.keys(dest).map(function (d, i) { return { label: DEST_LABEL[d] || d, value: L.round2(dest[d]), color: PALETTE[i % PALETTE.length] }; }).sort(function (a, b) { return b.value - a.value; }))) +
+      card('Uso real del dinero por terreno', hbars(funds.filter(function (f) { return f.invertido; }).map(function (f) { return { label: f.name, value: f.invertido }; }).sort(function (a, b) { return b.value - a.value; }))) + '</div>';
+    return h;
+  });
+
+  // ================================================================
+  // ACTIVOS FIJOS Y DEPRECIACIÓN
+  // ================================================================
+  var ASSET_CAT = { MAQUINARIA: 'Maquinaria', RIEGO: 'Riego', HERRAMIENTAS: 'Herramientas', VEHICULO: 'Vehículo', CONSTRUCCION: 'Construcción', TERRENO: 'Terreno propio', OTRO: 'Otro' };
+  App.registerView('conta-activos', function () {
+    var o = opts(), cut = o.to || window.todayISO();
+    var assets = L.records('fixedAssets').filter(function (a) { return String(a.acquisitionDate || '') <= cut; });
+    var tc = 0, td = 0, tm = 0, byCat = {};
+    var rows = assets.map(function (a) {
+      var sch = L.assetSchedule(a, cut), cost = Number(a.cost) || 0, disposed = (a.status === 'VENDIDO' || a.status === 'BAJA') && a.disposalDate && a.disposalDate <= cut;
+      var book = disposed ? 0 : L.round2(cost - sch.total);
+      if (!disposed) { tc += cost; td += sch.total; tm += sch.monthly; byCat[a.category || 'OTRO'] = (byCat[a.category || 'OTRO'] || 0) + book; }
+      var pctDep = cost ? sch.total / (cost - (Number(a.residualValue) || 0) || 1) * 100 : 0;
+      return { a: a, sch: sch, cost: cost, book: book, disposed: disposed, pct: Math.min(100, pctDep) };
+    });
+    CSV['activos_fijos'] = function () { return rows.map(function (r) { return { Activo: r.a.name, Tipo: ASSET_CAT[r.a.category] || r.a.category, Terreno: r.a.landId ? L.nameOf('lands', r.a.landId) : '', Adquisicion: r.a.acquisitionDate, Costo: dec(r.cost), 'Vida util anos': r.sch.life, 'Depreciacion mensual': dec(r.sch.monthly), 'Depreciacion acumulada': dec(r.sch.total), 'Valor en libros': dec(r.book), Estado: r.a.status || 'EN_USO' }; }); };
+    var h = header('📉', 'Activos fijos y depreciación', 'Valores al ' + window.formatDate(cut) + ' · método lineal mensual', exportBtn('activos_fijos') + '<button class="btn btn-primary btn-sm" data-action="new" data-entity="fixedAssets">＋ Activo fijo</button>');
+    h += periodBar({ onlyTo: true });
+    h += '<div class="kpi-grid">' + kpi('Costo de activos en uso', money(tc), assets.length + ' activos registrados', '', '🏗️') + kpi('Depreciación acumulada', money(td), '', 'neg', '📉') + kpi('Valor en libros', money(tc - td), '', 'pos', '📘') + kpi('Depreciación mensual', money(tm), money(tm * 12) + ' al año', '', '🗓️') + '</div>';
+    if (!assets.length) return h + App.emptyState('🏗️', 'Aún no hay activos fijos', 'Registra maquinaria, bombas, sistemas de riego, vehículos, bodegas o terrenos propios. La depreciación se calcula sola cada mes.', '<div class="empty-action"><button class="btn btn-primary btn-sm" data-action="new" data-entity="fixedAssets">＋ Registrar activo</button></div>');
+    h += '<div class="grid-2-1">' + card('Detalle', table([{ label: 'Activo' }, { label: 'Terreno' }, { label: 'Costo', num: 1 }, { label: 'Dep. mensual', num: 1 }, { label: 'Dep. acumulada', num: 1 }, { label: 'Valor en libros', num: 1 }, { label: 'Vida usada' }, { label: '' }],
+      rows.map(function (r) { return ['<strong>' + esc(r.a.name || '') + '</strong><br><small class="muted">' + esc(ASSET_CAT[r.a.category] || r.a.category || '') + ' · ' + window.formatDate(r.a.acquisitionDate) + (r.disposed ? ' · <span class="tag muted">' + (r.a.status === 'VENDIDO' ? 'vendido' : 'de baja') + '</span>' : '') + '</small>', r.a.landId ? esc(L.nameOf('lands', r.a.landId)) : '<span class="muted">Administración</span>', money(r.cost), money(r.sch.monthly), money(r.sch.total), '<strong>' + money(r.book) + '</strong>', r.sch.life ? '<div class="progress mini"><div class="progress-fill" style="width:' + r.pct.toFixed(0) + '%"></div></div><small class="muted">' + r.pct.toFixed(0) + ' % de ' + r.sch.life + ' años</small>' : '<small class="muted">No se deprecia</small>', '<button class="btn-icon" data-action="edit" data-entity="fixedAssets" data-id="' + esc(r.a.id) + '">✏️</button>']; }),
+      ['Total en uso', '', money(tc), money(tm), money(td), money(tc - td), '', ''])) +
+      card('Valor en libros por tipo', hbars(Object.keys(byCat).map(function (k, i) { return { label: ASSET_CAT[k] || k, value: L.round2(byCat[k]), color: PALETTE[i % PALETTE.length] }; }))) + '</div>';
+    h += '<p class="hint">Cada mes se genera un asiento de depreciación: si el activo está asignado a un terreno, va a costo de producción (5.1.11) de ese terreno; si no, a gasto operativo (6.1.07). Al vender o dar de baja se registra la ganancia o pérdida.</p>';
     return h;
   });
 })();

@@ -25,7 +25,7 @@ window.APP_CONFIG = {
   currencySymbol: "$",
   defaultProjectId: "malanga-2026",
   appName: "Malanga - Gestión Agrícola",
-  version: "3.0.0",
+  version: "3.1.0",
   superAdminEmail: "vinicio@geomira.se"
 };
 
@@ -58,7 +58,7 @@ window.NAV_SECTIONS = [
     { id: 'cxc', label: 'Cuentas por cobrar', icon: '💳', type: 'view' }
   ] },
   { id: 'gastos', label: 'Gastos', icon: '💸', type: 'group', bottom: true, children: [
-    { id: 'panel-gastos', label: 'Panel de gastos', icon: '📉', type: 'view' },
+    { id: 'panel-gastos', label: 'Costos vs. gastos', icon: '📉', type: 'view' },
     { id: 'expenses', label: 'Gastos generales', icon: '💸', entity: 'expenses' },
     { id: 'workLogs', label: 'Jornales', icon: '⏱️', entity: 'workLogs' },
     { id: 'seeds', label: 'Semillas', icon: '🌰', entity: 'seeds' },
@@ -82,16 +82,20 @@ window.NAV_SECTIONS = [
     { id: 'conta-mayor', label: 'Libro mayor', icon: '📚', type: 'view' },
     { id: 'conta-comprobacion', label: 'Balance de comprobación', icon: '✔️', type: 'view' },
     { id: 'accountingEntries', label: 'Asientos manuales', icon: '✍️', type: 'view' },
+    { id: 'fixedAssets', label: 'Activos fijos', icon: '🏗️', entity: 'fixedAssets' },
+    { id: 'conta-activos', label: 'Depreciación', icon: '📉', type: 'view' },
     { id: 'conta-plan', label: 'Plan de cuentas', icon: '🗂️', type: 'view' }
   ] },
   { id: 'socios', label: 'Socios', icon: '👥', type: 'group', children: [
     { id: 'conta-socios', label: 'Capital por socio', icon: '🤝', type: 'view' },
+    { id: 'fondos', label: 'Destino de los aportes', icon: '🧭', type: 'view' },
     { id: 'partners', label: 'Socios', icon: '👥', entity: 'partners' },
     { id: 'contributions', label: 'Aportaciones', icon: '🏦', entity: 'contributions' }
   ] },
   { id: 'journal', label: 'Bitácora', icon: '📋', entity: 'journal' },
   { id: 'admin', label: 'Administración', icon: '⚙️', type: 'group', children: [
     { id: 'configuracion', label: 'Configuración', icon: '⚙️', type: 'view' },
+    { id: 'integridad', label: 'Enlaces y datos', icon: '🔗', type: 'view' },
     { id: 'users', label: 'Usuarios', icon: '🔐', type: 'view' },
     { id: 'attachments', label: 'Archivos', icon: '📎', type: 'view' },
     { id: 'auditLogs', label: 'Auditoría', icon: '🧾', type: 'view' }
@@ -149,13 +153,15 @@ window.ENTITY_CONFIG.lands = {
 
 window.ENTITY_CONFIG.expenses = {
   label: 'Gastos generales', singular: 'Gasto', icon: '💸', amountField: 'amount',
-  listFields: ['date', 'category', 'concept', 'provider', 'landId', 'amount', 'paymentStatus'],
+  listFields: ['date', 'costType', 'category', 'concept', 'landId', 'amount', 'paymentStatus'],
+  filterField: 'costType',
   fields: [
     { name: 'date', label: 'Fecha del gasto', type: 'date', required: true },
+    { name: 'costType', label: 'Clasificación', type: 'select', options: [{ value: 'COSTO', label: 'COSTO DE PRODUCCIÓN' }, { value: 'GASTO', label: 'GASTO OPERATIVO' }], hint: 'Costo: va directo al cultivo (insumos, alquiler, riego, mano de obra…). Gasto: administración, alimentación, reparaciones, bancos… Si lo dejas vacío se clasifica según la categoría.' },
     { name: 'category', label: 'Categoría', type: 'select', required: true, options: ['TERRENO', 'SEMILLA', 'ABONO', 'PRODUCTOS', 'TRABAJADORES', 'HERRAMIENTAS', 'MAQUINARIA', 'TRANSPORTE', 'COMBUSTIBLE', 'RIEGO', 'ALIMENTACION', 'REPARACION', 'ADMINISTRACION', 'FINANCIEROS', 'OTROS'] },
     { name: 'concept', label: 'Concepto', type: 'text', required: true },
     { name: 'provider', label: 'Proveedor', type: 'text', suggest: true },
-    { name: 'amount', label: 'Importe', type: 'number', step: '0.01', required: true, min: 0, money: true },
+    { name: 'amount', label: 'Importe', type: 'number', step: '0.01', required: true, min: 0, money: true, hint: 'Una compra de maquinaria o equipo que dura varios años regístrala en Activos fijos, no aquí.' },
     { name: 'paymentMethod', label: 'Método de pago', type: 'select', options: PAY_METHODS, defaultValue: 'EFECTIVO' },
     { name: 'paymentStatus', label: 'Estado de pago', type: 'select', options: ['PAGADO', 'PENDIENTE'], defaultValue: 'PAGADO' },
     { name: 'landId', label: 'Terreno', type: 'select', optionsFrom: 'lands' },
@@ -163,7 +169,7 @@ window.ENTITY_CONFIG.expenses = {
     { name: 'notes', label: 'Notas', type: 'textarea' }
   ],
   fieldGroups: [
-    { title: 'Datos del gasto', fields: ['date', 'category', 'concept', 'amount'] },
+    { title: 'Datos del gasto', fields: ['date', 'costType', 'category', 'concept', 'amount'] },
     { title: 'Pago y asignación', fields: ['provider', 'paymentMethod', 'paymentStatus', 'landId', 'partnerId'] },
     { title: 'Notas', fields: ['notes'] }
   ]
@@ -171,19 +177,30 @@ window.ENTITY_CONFIG.expenses = {
 
 window.ENTITY_CONFIG.contributions = {
   label: 'Aportaciones', singular: 'Aportación', icon: '🏦', amountField: 'amount',
-  listFields: ['date', 'partnerId', 'concept', 'paymentMethod', 'amount'],
+  listFields: ['date', 'partnerId', 'landId', 'destination', 'concept', 'amount'],
   fields: [
     { name: 'date', label: 'Fecha de aportación', type: 'date', required: true },
     { name: 'partnerId', label: 'Socio', type: 'select', optionsFrom: 'partners', required: true },
     { name: 'amount', label: 'Importe', type: 'number', step: '0.01', required: true, min: 0, money: true },
     { name: 'paymentMethod', label: 'Método de pago', type: 'select', options: PAY_METHODS, defaultValue: 'TRANSFERENCIA' },
+    { name: 'landId', label: 'Terreno / proyecto destino', type: 'select', optionsFrom: 'lands', hint: 'Terreno o proyecto al que va el dinero. Déjalo vacío si es para el fondo común.' },
+    { name: 'destination', label: 'Destino del dinero', type: 'select', defaultValue: 'CAPITAL_TRABAJO', options: [
+      { value: 'CAPITAL_TRABAJO', label: 'Capital de trabajo (gastos del cultivo)' },
+      { value: 'ALQUILER_TERRENO', label: 'Alquiler / compra de terreno' },
+      { value: 'SIEMBRA_INSUMOS', label: 'Semillas e insumos' },
+      { value: 'MANO_OBRA', label: 'Mano de obra' },
+      { value: 'ACTIVO_FIJO', label: 'Compra de activo fijo (maquinaria, riego…)' },
+      { value: 'DEUDAS', label: 'Pago de deudas' },
+      { value: 'OTRO', label: 'Otro' }] },
     { name: 'concept', label: 'Concepto', type: 'text' },
     { name: 'notes', label: 'Notas', type: 'textarea' }
   ],
   fieldGroups: [
-    { title: 'Datos de la aportación', fields: ['date', 'partnerId', 'amount', 'paymentMethod', 'concept'] },
+    { title: 'Datos de la aportación', fields: ['date', 'partnerId', 'amount', 'paymentMethod'] },
+    { title: '¿A dónde va el dinero?', fields: ['landId', 'destination', 'concept'] },
     { title: 'Notas', fields: ['notes'] }
-  ]
+  ],
+  formNote: 'Si el socio aporta un bien (tractor, bomba, terreno…) en lugar de dinero, regístralo en Activos fijos con origen "Aporte de socio en especie".'
 };
 
 window.ENTITY_CONFIG.workers = {
@@ -368,6 +385,41 @@ window.ENTITY_CONFIG.sales = {
     { title: 'Datos de la venta', fields: ['date', 'customer', 'quantity', 'unit', 'price', 'total'] },
     { title: 'Cobro', fields: ['paymentMethod', 'paymentStatus', 'paidAmount', 'invoiceNumber'] },
     { title: 'Origen y responsable', fields: ['landId', 'partnerId'] },
+    { title: 'Notas', fields: ['notes'] }
+  ]
+};
+
+window.ENTITY_CONFIG.fixedAssets = {
+  label: 'Activos fijos', singular: 'Activo fijo', icon: '🏗️', amountField: 'cost', dateField: 'acquisitionDate',
+  listFields: ['acquisitionDate', 'name', 'category', 'landId', 'source', 'cost', 'status'],
+  fields: [
+    { name: 'name', label: 'Nombre del activo', type: 'text', required: true, suggest: true },
+    { name: 'category', label: 'Tipo de activo', type: 'select', required: true, options: [
+      { value: 'MAQUINARIA', label: 'Maquinaria y equipos' }, { value: 'RIEGO', label: 'Sistema de riego / bombas' },
+      { value: 'HERRAMIENTAS', label: 'Herramientas y equipos menores' }, { value: 'VEHICULO', label: 'Vehículo' },
+      { value: 'CONSTRUCCION', label: 'Construcciones e instalaciones' }, { value: 'TERRENO', label: 'Terreno propio' }, { value: 'OTRO', label: 'Otro activo fijo' }] },
+    { name: 'acquisitionDate', label: 'Fecha de adquisición', type: 'date', required: true },
+    { name: 'cost', label: 'Costo de adquisición', type: 'number', step: '0.01', min: 0, required: true, money: true },
+    { name: 'source', label: 'Origen / forma de pago', type: 'select', required: true, defaultValue: 'CAJA', options: [
+      { value: 'CAJA', label: 'Pagado en efectivo (caja)' }, { value: 'BANCO', label: 'Pagado por banco / transferencia' },
+      { value: 'APORTE_SOCIO', label: 'Aporte de socio en especie' }, { value: 'CREDITO', label: 'A crédito con el proveedor' },
+      { value: 'PRESTAMO', label: 'Financiado con préstamo' }, { value: 'SALDO_INICIAL', label: 'Ya existía (saldo inicial, sin pago)' }] },
+    { name: 'partnerId', label: 'Socio que lo aporta', type: 'select', optionsFrom: 'partners', hint: 'Solo si el origen es "Aporte de socio en especie".' },
+    { name: 'landId', label: 'Terreno / proyecto donde se usa', type: 'select', optionsFrom: 'lands', hint: 'Con terreno, la depreciación cuenta como costo de producción de ese terreno.' },
+    { name: 'provider', label: 'Proveedor', type: 'text', suggest: true },
+    { name: 'usefulLifeYears', label: 'Vida útil (años)', type: 'number', step: '0.5', min: 0, allowEmpty: true, hint: 'Vacío = valor típico del tipo (maquinaria 10, riego 10, herramientas 3, vehículo 5, construcción 20). Terreno no se deprecia.' },
+    { name: 'residualValue', label: 'Valor residual', type: 'number', step: '0.01', min: 0, money: true },
+    { name: 'status', label: 'Estado', type: 'select', defaultValue: 'EN_USO', options: [{ value: 'EN_USO', label: 'EN USO' }, { value: 'VENDIDO', label: 'VENDIDO' }, { value: 'BAJA', label: 'DADO DE BAJA' }] },
+    { name: 'disposalDate', label: 'Fecha de venta / baja', type: 'date', noDefault: true },
+    { name: 'saleValue', label: 'Valor de venta', type: 'number', step: '0.01', min: 0, money: true },
+    { name: 'serial', label: 'N.º de serie / placa', type: 'text' },
+    { name: 'notes', label: 'Notas', type: 'textarea' }
+  ],
+  fieldGroups: [
+    { title: 'Activo', fields: ['name', 'category', 'acquisitionDate', 'cost', 'serial'] },
+    { title: 'Origen y ubicación', fields: ['source', 'partnerId', 'provider', 'landId'] },
+    { title: 'Depreciación', fields: ['usefulLifeYears', 'residualValue'] },
+    { title: 'Venta o baja', fields: ['status', 'disposalDate', 'saleValue'] },
     { title: 'Notas', fields: ['notes'] }
   ]
 };

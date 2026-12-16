@@ -18,7 +18,14 @@
     { code: '1.1.02', name: 'Bancos', type: 'activo', nature: 'D', group: 'Activo corriente' },
     { code: '1.1.03', name: 'Cuentas por cobrar – clientes', type: 'activo', nature: 'D', group: 'Activo corriente' },
     { code: '1.1.04', name: 'Anticipos y otros por cobrar', type: 'activo', nature: 'D', group: 'Activo corriente' },
-    { code: '1.2.01', name: 'Maquinaria y equipos', type: 'activo', nature: 'D', group: 'Activo no corriente' },
+    { code: '1.2.01', name: 'Maquinaria y equipos', type: 'activo', nature: 'D', group: 'Activo fijo' },
+    { code: '1.2.02', name: 'Terrenos propios', type: 'activo', nature: 'D', group: 'Activo fijo' },
+    { code: '1.2.03', name: 'Construcciones e instalaciones', type: 'activo', nature: 'D', group: 'Activo fijo' },
+    { code: '1.2.04', name: 'Sistemas de riego', type: 'activo', nature: 'D', group: 'Activo fijo' },
+    { code: '1.2.05', name: 'Vehículos', type: 'activo', nature: 'D', group: 'Activo fijo' },
+    { code: '1.2.06', name: 'Herramientas y equipos menores', type: 'activo', nature: 'D', group: 'Activo fijo' },
+    { code: '1.2.09', name: 'Otros activos fijos', type: 'activo', nature: 'D', group: 'Activo fijo' },
+    { code: '1.2.99', name: '(−) Depreciación acumulada', type: 'activo', nature: 'C', group: 'Activo fijo' },
     { code: '2.1.01', name: 'Jornales por pagar', type: 'pasivo', nature: 'C', group: 'Pasivo corriente' },
     { code: '2.1.02', name: 'Proveedores por pagar', type: 'pasivo', nature: 'C', group: 'Pasivo corriente' },
     { code: '2.1.03', name: 'Préstamos', type: 'pasivo', nature: 'C', group: 'Pasivo corriente' },
@@ -27,6 +34,7 @@
     { code: '3.2.01', name: 'Resultados acumulados', type: 'patrimonio', nature: 'C', group: 'Patrimonio' },
     { code: '4.1.01', name: 'Ventas de malanga', type: 'ingreso', nature: 'C', group: 'Ingresos' },
     { code: '4.2.01', name: 'Otros ingresos', type: 'ingreso', nature: 'C', group: 'Ingresos' },
+    { code: '4.2.02', name: 'Ganancia en venta de activos', type: 'ingreso', nature: 'C', group: 'Ingresos' },
     { code: '5.1.01', name: 'Semillas', type: 'costo', nature: 'D', group: 'Costo de producción' },
     { code: '5.1.02', name: 'Abonos y fertilizantes', type: 'costo', nature: 'D', group: 'Costo de producción' },
     { code: '5.1.03', name: 'Agroquímicos (herbicidas, insecticidas, fungicidas)', type: 'costo', nature: 'D', group: 'Costo de producción' },
@@ -37,12 +45,18 @@
     { code: '5.1.08', name: 'Combustible', type: 'costo', nature: 'D', group: 'Costo de producción' },
     { code: '5.1.09', name: 'Maquinaria (alquiler/uso)', type: 'costo', nature: 'D', group: 'Costo de producción' },
     { code: '5.1.10', name: 'Transporte y fletes', type: 'costo', nature: 'D', group: 'Costo de producción' },
+    { code: '5.1.11', name: 'Depreciación de activos productivos', type: 'costo', nature: 'D', group: 'Costo de producción' },
+    { code: '5.1.99', name: 'Otros costos de producción', type: 'costo', nature: 'D', group: 'Costo de producción' },
     { code: '6.1.01', name: 'Herramientas menores', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
     { code: '6.1.02', name: 'Alimentación', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
     { code: '6.1.03', name: 'Reparaciones y mantenimiento', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
     { code: '6.1.04', name: 'Pérdidas e incidencias', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
     { code: '6.1.05', name: 'Gastos administrativos', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
     { code: '6.1.06', name: 'Gastos financieros', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
+    { code: '6.1.07', name: 'Depreciación (administración)', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
+    { code: '6.1.08', name: 'Pérdida en venta o baja de activos', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
+    { code: '6.1.09', name: 'Transporte y movilización', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
+    { code: '6.1.10', name: 'Combustible (administración)', type: 'gasto', nature: 'D', group: 'Gastos operativos' },
     { code: '6.1.99', name: 'Otros gastos', type: 'gasto', nature: 'D', group: 'Gastos operativos' }
   ];
   var ACC = {};
@@ -56,6 +70,42 @@
     HERRAMIENTAS: '6.1.01', MAQUINARIA: '5.1.09', TRANSPORTE: '5.1.10', COMBUSTIBLE: '5.1.08', RIEGO: '5.1.07',
     ALIMENTACION: '6.1.02', REPARACION: '6.1.03', ADMINISTRACION: '6.1.05', FINANCIEROS: '6.1.06', OTROS: '6.1.99'
   };
+  // Si el usuario clasifica el gasto al revés que su categoría
+  var EXPENSE_AS_COST = { HERRAMIENTAS: '5.1.99', ALIMENTACION: '5.1.04', REPARACION: '5.1.09', ADMINISTRACION: '5.1.99', FINANCIEROS: '5.1.99', OTROS: '5.1.99' };
+  var EXPENSE_AS_EXPENSE = { TRANSPORTE: '6.1.09', COMBUSTIBLE: '6.1.10', MAQUINARIA: '6.1.03', TERRENO: '6.1.99', SEMILLA: '6.1.99', ABONO: '6.1.99', PRODUCTOS: '6.1.99', TRABAJADORES: '6.1.05', RIEGO: '6.1.99' };
+  function expenseAccount(g) {
+    var cat = String(g.category || 'OTROS').toUpperCase(), acc = EXPENSE_MAP[cat] || '6.1.99';
+    var t = String(g.costType || '').toUpperCase(), isCost = acc.charAt(0) === '5';
+    if (t === 'COSTO' && !isCost) return EXPENSE_AS_COST[cat] || '5.1.99';
+    if (t === 'GASTO' && isCost) return EXPENSE_AS_EXPENSE[cat] || '6.1.99';
+    return acc;
+  }
+  function expenseClass(g) { return expenseAccount(g).charAt(0) === '5' ? 'COSTO' : 'GASTO'; }
+
+  // Activos fijos
+  var ASSET_ACC = { MAQUINARIA: '1.2.01', TERRENO: '1.2.02', CONSTRUCCION: '1.2.03', RIEGO: '1.2.04', VEHICULO: '1.2.05', HERRAMIENTAS: '1.2.06', OTRO: '1.2.09' };
+  var ASSET_LIFE = { MAQUINARIA: 10, TERRENO: 0, CONSTRUCCION: 20, RIEGO: 10, VEHICULO: 5, HERRAMIENTAS: 3, OTRO: 5 };
+  var SOURCE_ACC = { CAJA: '1.1.01', BANCO: '1.1.02', APORTE_SOCIO: '3.1.01', CREDITO: '2.1.02', PRESTAMO: '2.1.03', SALDO_INICIAL: '3.2.01' };
+  function lastDay(y, m) { var d = new Date(Date.UTC(y, m + 1, 0)); return d.toISOString().slice(0, 10); }
+  // Calendario de depreciación lineal mensual (desde el mes siguiente a la compra)
+  function assetSchedule(a, until) {
+    var cost = num(a.cost), resid = Math.min(num(a.residualValue), cost);
+    var cat = String(a.category || 'OTRO').toUpperCase();
+    var life = (a.usefulLifeYears !== undefined && a.usefulLifeYears !== '' && a.usefulLifeYears !== null) ? num(a.usefulLifeYears) : (ASSET_LIFE[cat] === undefined ? 5 : ASSET_LIFE[cat]);
+    var start = toISO(a.acquisitionDate || a.date); if (!start || !cost || life <= 0 || cat === 'TERRENO') return { monthly: 0, rows: [], life: life, total: 0 };
+    var months = Math.round(life * 12), monthly = (cost - resid) / months;
+    var stop = until || window.todayISO && window.todayISO() || new Date().toISOString().slice(0, 10);
+    var disposed = a.status === 'VENDIDO' || a.status === 'BAJA';
+    if (disposed && a.disposalDate && toISO(a.disposalDate) < stop) stop = toISO(a.disposalDate);
+    var y = Number(start.slice(0, 4)), m = Number(start.slice(5, 7)) - 1, rows = [], acc = 0;
+    for (var i = 1; i <= months; i++) {
+      var d = lastDay(y, m + i); if (d > stop) break;
+      var v = i === months ? round2(cost - resid - acc) : round2(monthly); acc = round2(acc + v);
+      rows.push({ date: d, amount: v, accumulated: acc });
+    }
+    return { monthly: round2(monthly), rows: rows, life: life, total: acc, months: months };
+  }
+
   // Tipo de producto agrícola → cuenta
   var PRODUCT_MAP = { ABONO: '5.1.02', FERTILIZANTE: '5.1.02', HERBICIDA: '5.1.03', INSECTICIDA: '5.1.03', FUNGICIDA: '5.1.03', REMEDIO: '5.1.03', OTRO: '5.1.03' };
 
@@ -168,7 +218,7 @@
     // Aportaciones de socios
     records('contributions').forEach(function (c) {
       var a = num(c.amount); if (!a) return;
-      push({ date: recDate(c), source: 'contributions', sourceId: c.id, ref: 'APO',
+      push({ date: recDate(c), source: 'contributions', sourceId: c.id, landId: c.landId || '', ref: 'APO', destination: c.destination || '',
         description: 'Aportación de ' + (c.partnerName || nameOf('partners', c.partnerId) || 'socio') + (c.concept ? ' – ' + c.concept : ''),
         lines: [line(cashAccount(c.paymentMethod), a, 0), line('3.1.01', 0, a, { partnerId: c.partnerId || '' })] });
     });
@@ -176,7 +226,7 @@
     // Gastos generales
     records('expenses').forEach(function (g) {
       var a = num(g.amount); if (!a) return;
-      var acc = EXPENSE_MAP[String(g.category || 'OTROS').toUpperCase()] || '6.1.99';
+      var acc = expenseAccount(g);
       var unpaid = String(g.paymentStatus || '').toUpperCase() === 'PENDIENTE';
       push({ date: recDate(g), source: 'expenses', sourceId: g.id, landId: g.landId || '', ref: 'GTO',
         description: (g.concept || 'Gasto') + (g.provider ? ' · ' + g.provider : ''),
@@ -221,6 +271,29 @@
       push({ date: recDate(i), source: 'incidents', sourceId: i.id, landId: i.landId || '', ref: 'INC',
         description: 'Incidencia ' + (i.type || '') + ': ' + String(i.description || '').slice(0, 50),
         lines: [line('6.1.04', a, 0), line('1.1.01', 0, a)] });
+    });
+
+    // Activos fijos: compra, depreciación mensual y venta/baja
+    records('fixedAssets').forEach(function (a) {
+      var cost = num(a.cost); if (!cost) return;
+      var cat = String(a.category || 'OTRO').toUpperCase(), accA = ASSET_ACC[cat] || '1.2.09';
+      var src = String(a.source || 'CAJA').toUpperCase(), accS = SOURCE_ACC[src] || '1.1.01';
+      var land = a.landId || '';
+      push({ date: toISO(a.acquisitionDate) || recDate(a), source: 'fixedAssets', sourceId: a.id, landId: land, ref: 'ACT',
+        description: 'Alta de activo: ' + (a.name || 'activo') + (src === 'APORTE_SOCIO' ? ' (aporte de ' + nameOf('partners', a.partnerId) + ')' : ''),
+        lines: [line(accA, cost, 0), line(accS, 0, cost, src === 'APORTE_SOCIO' ? { partnerId: a.partnerId || '' } : null)] });
+      var sch = assetSchedule(a, opts.to), depAcc = land ? '5.1.11' : '6.1.07';
+      sch.rows.forEach(function (r) {
+        push({ date: r.date, source: 'fixedAssets', sourceId: a.id, landId: land, ref: 'DEP', auto: true,
+          description: 'Depreciación ' + r.date.slice(0, 7) + ': ' + (a.name || 'activo'), lines: [line(depAcc, r.amount, 0), line('1.2.99', 0, r.amount)] });
+      });
+      if ((a.status === 'VENDIDO' || a.status === 'BAJA') && a.disposalDate) {
+        var full = assetSchedule(a, toISO(a.disposalDate)), dep = full.total, sale = a.status === 'VENDIDO' ? num(a.saleValue) : 0;
+        var book = round2(cost - dep), diff = round2(sale - book);
+        push({ date: toISO(a.disposalDate), source: 'fixedAssets', sourceId: a.id, landId: land, ref: 'BAJ',
+          description: (a.status === 'VENDIDO' ? 'Venta' : 'Baja') + ' de activo: ' + (a.name || 'activo'),
+          lines: [line('1.1.01', sale, 0), line('1.2.99', dep, 0), line('6.1.08', diff < 0 ? -diff : 0, 0), line(accA, 0, cost), line('4.2.02', 0, diff > 0 ? diff : 0)] });
+      }
     });
 
     // Asientos manuales
@@ -284,12 +357,13 @@
     var entries = buildEntries(opts), months = {};
     entries.forEach(function (e) {
       var m = (e.date || '').slice(0, 7) || 'sin fecha';
-      if (!months[m]) months[m] = { month: m, in: 0, out: 0, operativo: 0, financiacion: 0 };
+      if (!months[m]) months[m] = { month: m, in: 0, out: 0, operativo: 0, inversion: 0, financiacion: 0 };
       var cash = 0;
       e.lines.forEach(function (l) { if (l.account === '1.1.01' || l.account === '1.1.02') cash += l.debit - l.credit; });
       if (!cash) return;
       if (cash > 0) months[m].in += cash; else months[m].out += -cash;
-      if (e.source === 'contributions' || e.lines.some(function (l) { return l.account.indexOf('3.') === 0 || l.account === '2.1.03'; })) months[m].financiacion += cash;
+      if (e.source === 'fixedAssets' || e.lines.some(function (l) { return l.account.indexOf('1.2.') === 0; })) months[m].inversion += cash;
+      else if (e.source === 'contributions' || e.lines.some(function (l) { return l.account.indexOf('3.') === 0 || l.account === '2.1.03'; })) months[m].financiacion += cash;
       else months[m].operativo += cash;
     });
     var list = Object.keys(months).sort().map(function (k) { return months[k]; });
@@ -440,12 +514,41 @@
     return out.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   }
 
+  // ¿A dónde fue el dinero? Aportes recibidos vs. dinero invertido por terreno/proyecto
+  function fundsByLand(opts) {
+    opts = opts || {};
+    var entries = buildEntries({ from: opts.from, to: opts.to }), map = {};
+    function b(id) { id = id || ''; if (!map[id]) map[id] = { id: id, name: id ? nameOf('lands', id) : 'Fondo común (sin terreno)', aportes: 0, costos: 0, gastos: 0, activos: 0, ventas: 0, byPartner: {}, byDestination: {} }; return map[id]; }
+    records('lands').forEach(function (l) { b(l.id); });
+    entries.forEach(function (e) {
+      var x = b(e.landId);
+      e.lines.forEach(function (l) {
+        var t = (ACC[l.account] || {}).type || guessType(l.account), v = l.debit - l.credit;
+        if (e.source === 'contributions' && l.account === '3.1.01') { x.aportes += -v; x.byPartner[l.partnerId || ''] = (x.byPartner[l.partnerId || ''] || 0) - v; var d = e.destination || 'CAPITAL_TRABAJO'; x.byDestination[d] = (x.byDestination[d] || 0) - v; }
+        else if (e.source === 'fixedAssets' && l.account === '3.1.01') { x.aportes += -v; x.byPartner[l.partnerId || ''] = (x.byPartner[l.partnerId || ''] || 0) - v; x.byDestination.ESPECIE = (x.byDestination.ESPECIE || 0) - v; }
+        if (e.ref === 'DEP' || e.ref === 'BAJ') return; // la compra del activo ya cuenta como inversión
+        if (t === 'costo') x.costos += v;
+        if (t === 'gasto') x.gastos += v;
+        if (l.account.indexOf('1.2.') === 0 && l.account !== '1.2.99' && e.ref === 'ACT') x.activos += v;
+        if (l.account === '4.1.01') x.ventas += -v;
+      });
+    });
+    return Object.keys(map).map(function (k) {
+      var x = map[k];
+      ['aportes', 'costos', 'gastos', 'activos', 'ventas'].forEach(function (f) { x[f] = round2(x[f]); });
+      x.invertido = round2(x.costos + x.gastos + x.activos);
+      x.saldo = round2(x.aportes + x.ventas - x.invertido);
+      return x;
+    }).filter(function (x) { return x.id || x.aportes || x.invertido || x.ventas; });
+  }
+
   window.Ledger = {
     ACCOUNTS: ACCOUNTS, ACC: ACC, TYPE_LABEL: TYPE_LABEL, EXPENSE_MAP: EXPENSE_MAP,
     records: records, recDate: recDate, inRange: inRange, toKg: toKg, areaHa: areaHa, num: num, round2: round2,
     saleTotal: saleTotal, salePaid: salePaid, nameOf: nameOf, settings: settings,
     buildEntries: buildEntries, balances: balances, sumType: sumType, signed: signed, incomeStatement: incomeStatement,
     balanceSheet: balanceSheet, cashFlow: cashFlow, monthlyPL: monthlyPL, ledgerFor: ledgerFor,
-    partnerAccounts: partnerAccounts, production: production, receivables: receivables, payables: payables
+    partnerAccounts: partnerAccounts, production: production, receivables: receivables, payables: payables,
+    expenseAccount: expenseAccount, expenseClass: expenseClass, assetSchedule: assetSchedule, ASSET_ACC: ASSET_ACC, fundsByLand: fundsByLand
   };
 })();
