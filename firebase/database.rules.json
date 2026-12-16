@@ -46,54 +46,22 @@
       "$userId": {
         ".read": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || (root.child('users').child(auth.uid).child('role').val() === 'ADMIN' && root.child('users').child($userId).child('active').val() === true))",
         ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')",
-        "name": {
-          ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "email": {
-          ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "phone": {
-          ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "country": {
-          ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "role": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "active": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "balance": {
-          ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "totalDeposits": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || (auth.uid !== $userId && root.child('transfers').hasChildren([auth.uid])))"
-        },
-        "totalWithdrawals": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || auth.uid === $userId)"
-        },
-        "totalEarnings": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "referralBonus": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "totalReferrals": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "kycStatus": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "cardCount": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "updatedAt": {
-          ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        },
-        "createdAt": {
-          ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-        }
+        "name": { ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "email": { ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "phone": { ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "country": { ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "role": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "active": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "balance": { ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "totalDeposits": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || (auth.uid !== $userId && root.child('transfers').hasChildren([auth.uid])))" },
+        "totalWithdrawals": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || auth.uid === $userId)" },
+        "totalEarnings": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "referralBonus": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "totalReferrals": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "kycStatus": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "cardCount": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "updatedAt": { ".write": "auth != null && (auth.uid === $userId || auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" },
+        "createdAt": { ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')" }
       }
     },
     "investments": {
@@ -368,31 +336,6 @@
     "auditLogs": {
       ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true",
       ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || newData.child('userId').val() === auth.uid)"
-    },
-    "partners": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || newData.child('createdBy').val() === auth.uid)",
-      "$partnerId": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || (!data.exists() && newData.child('createdBy').val() === auth.uid) || (data.exists() && data.child('createdBy').val() === auth.uid && newData.child('createdBy').val() === auth.uid))"
-      }
-    },
-    "accountingEntries": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || newData.child('createdBy').val() === auth.uid)",
-      "$entryId": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || (!data.exists() && newData.child('createdBy').val() === auth.uid) || (data.exists() && data.child('createdBy').val() === auth.uid && newData.child('createdBy').val() === auth.uid))"
-      }
-    },
-    "appSettings": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true",
-      ".write": "auth != null && (auth.token.email === 'vinicio@geomira.se' || root.child('users').child(auth.uid).child('role').val() === 'ADMIN')"
-    },
-    "fixedAssets": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('active').val() === true",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || newData.child('createdBy').val() === auth.uid)",
-      "$assetId": {
-        ".write": "auth != null && root.child('users').child(auth.uid).child('active').val() === true && (root.child('users').child(auth.uid).child('role').val() === 'ADMIN' || (!data.exists() && newData.child('createdBy').val() === auth.uid) || (data.exists() && data.child('createdBy').val() === auth.uid && newData.child('createdBy').val() === auth.uid))"
-      }
     }
   }
 }

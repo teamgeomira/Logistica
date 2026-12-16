@@ -37,8 +37,6 @@ Las cantidades se convierten a kg (libra, arroba, quintal, tonelada, saco config
 
 Se conservan todas las rutas y campos de la v2 (`sales`, `expenses`, `harvests`, `workLogs`, …). Nuevos nodos/campos opcionales:
 
-- `accountingEntries` – asientos manuales
-- `fixedAssets` – activos fijos
 - `contributions.landId`, `contributions.destination` – a dónde va cada aporte
 - `expenses.costType` – COSTO (producción) / GASTO (operativo); vacío = según la categoría
 - `sales.paidAmount`, `sales.invoiceNumber` – cobros parciales
@@ -48,9 +46,14 @@ Se conservan todas las rutas y campos de la v2 (`sales`, `expenses`, `harvests`,
 
 Eliminar un registro lo **archiva** (`deleted: true`); no se borra físicamente.
 
-## ⚠️ Reglas de Firebase
+## Reglas de Firebase
 
-`firebase/database.rules.json` incluye reglas para `partners`, `appSettings`, `accountingEntries` y `fixedAssets`, que faltaban (por eso no se podían guardar socios, configuración ni asientos). Hay que **publicarlas** en Firebase Console → Realtime Database → Reglas.
+La base de datos es compartida con otras apps, así que **las reglas no se modifican**. Los datos nuevos que no tienen nodo propio en las reglas se guardan dentro de `projects/malanga-app/` (escribible por administradores):
+
+- `projects/malanga-app/partners` – fichas de socios
+- `projects/malanga-app/fixedAssets` – activos fijos
+- `projects/malanga-app/accountingEntries` – asientos manuales
+- `projects/malanga-app/settings` – configuración (se lee también el antiguo `appSettings` si existe)
 
 ## Estructura
 

@@ -58,23 +58,29 @@
 
   var TS = function () { return firebase.database.ServerValue.TIMESTAMP; };
 
+  // Los datos nuevos de Malanga se guardan dentro de "projects", que las reglas
+  // actuales ya permiten (la base es compartida con otras apps y no se tocan reglas).
+  var APP_ROOT = 'projects/malanga-app';
+  var PATHS = { partners: APP_ROOT + '/partners', fixedAssets: APP_ROOT + '/fixedAssets', accountingEntries: APP_ROOT + '/accountingEntries', appSettings: APP_ROOT + '/settings' };
+  window.dbPath = function (entity) { return PATHS[entity] || entity; };
+
   window.subscribeToEntity = function (entity, callback, onError) {
-    var ref = window.db.ref(entity);
+    var ref = window.db.ref(window.dbPath(entity));
     var handler = function (snap) { try { callback(snap.val() || {}); } catch (e) { console.error('Error en ' + entity, e); } };
     ref.on('value', handler, function (err) { console.warn('Sin acceso a ' + entity + ':', err && err.code); if (onError) onError(err); });
     return function () { ref.off('value', handler); };
   };
   window.createRecord = async function (entity, data) {
-    var newRef = window.db.ref(entity).push();
+    var newRef = window.db.ref(window.dbPath(entity)).push();
     var rec = Object.assign({}, data, { id: newRef.key, createdAt: TS(), updatedAt: TS() });
     await newRef.set(rec);
     return newRef.key;
   };
   window.updateRecord = async function (entity, id, data) {
-    await window.db.ref(entity + '/' + id).update(Object.assign({}, data, { updatedAt: TS() }));
+    await window.db.ref(window.dbPath(entity) + '/' + id).update(Object.assign({}, data, { updatedAt: TS() }));
   };
   window.softDeleteRecord = async function (entity, id, userId) {
-    await window.db.ref(entity + '/' + id).update({ deleted: true, deletedAt: TS(), deletedBy: userId || null });
+    await window.db.ref(window.dbPath(entity) + '/' + id).update({ deleted: true, deletedAt: TS(), deletedBy: userId || null });
   };
   window.writeAudit = async function (action, entity, entityId, description, userId, userName) {
     try {
@@ -116,7 +122,7 @@
   }
   function permissionHint(err, entity) {
     if (err && /permission/i.test(err.code || err.message || '')) {
-      return '🔒 Firebase rechazó la escritura en "' + entity + '". Publica las reglas de firebase/database.rules.json en la consola de Firebase.';
+      return '🔒 Tu usuario no tiene permiso para guardar en "' + entity + '". En esta sección solo pueden guardar los administradores o quien creó el registro.';
     }
     return '❌ ' + ((err && err.message) || 'Error desconocido');
   }
@@ -673,7 +679,7 @@
       updatedAt: TS(), updatedBy: state.currentUser ? state.currentUser.uid : null
     };
     try {
-      await window.db.ref('appSettings').update(s);
+      await window.db.ref(window.dbPath('appSettings')).update(s);
       App.audit('update', 'appSettings', 'appSettings', 'Actualizó la configuración');
       showToast('✅ Configuración guardada');
     } catch (err) { showToast(permissionHint(err, 'appSettings')); }
@@ -706,10 +712,11 @@
   function teardown() { state.unsubs.forEach(function (u) { try { u(); } catch (e) {} }); state.unsubs = []; }
   function subscribeAll() {
     teardown();
+    window.db.ref('appSettings').get().then(function (s) { state.legacySettings = s.val() || {}; applySettings(Object.assign({}, state.legacySettings, state.data.appSettings || {})); scheduleRender(); }).catch(function () {});
     ENTITIES.forEach(function (entity) {
       state.unsubs.push(window.subscribeToEntity(entity, function (data) {
         state.data[entity] = data;
-        if (entity === 'appSettings') applySettings(data);
+        if (entity === 'appSettings') applySettings(Object.assign({}, state.legacySettings || {}, data));
         if (entity === 'users' && state.currentUser && data[state.currentUser.uid]) { state.userProfile = data[state.currentUser.uid]; updateUserBadge(); }
         scheduleRender();
       }, function (err) { state.denied[entity] = err && err.code; state.data[entity] = state.data[entity] || {}; scheduleRender(); }));

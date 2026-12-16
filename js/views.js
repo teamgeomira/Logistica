@@ -146,7 +146,7 @@
   function deniedNotice() {
     var d = Object.keys(state.denied || {});
     if (!d.length) return '';
-    return '<div class="notice warning">🔒 Sin permiso de lectura en: <strong>' + d.join(', ') + '</strong>. Publica <code>firebase/database.rules.json</code> en Firebase para ver todos los datos.</div>';
+    return '<div class="notice warning">🔒 Sin permiso de lectura en: <strong>' + d.join(', ') + '</strong>. Esos datos no se pueden leer con tu usuario.</div>';
   }
   function exportBtn(id) { return '<button class="btn btn-secondary btn-sm" data-csv="' + id + '">⬇️ CSV</button>'; }
   var CSV = {};

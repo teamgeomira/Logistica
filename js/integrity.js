@@ -139,13 +139,13 @@
     });
     by('[data-fix-restore]', async function () {
       var g = groups[this.dataset.fixRestore]; this.disabled = true;
-      try { await window.db.ref(g.target + '/' + g.value).update({ deleted: false, restoredAt: Date.now() }); App.audit('update', g.target, g.value, 'Restauró ' + TARGET_LABEL[g.target] + ' archivado para reparar enlaces'); App.toast('♻️ Restaurado'); }
+      try { await window.db.ref(window.dbPath(g.target) + '/' + g.value).update({ deleted: false, restoredAt: Date.now() }); App.audit('update', g.target, g.value, 'Restauró ' + TARGET_LABEL[g.target] + ' archivado para reparar enlaces'); App.toast('♻️ Restaurado'); }
       catch (err) { this.disabled = false; App.toast(App.permissionHint(err, g.target)); }
     });
     by('[data-fix-mkpartner]', async function () {
       var g = groups[this.dataset.fixMkpartner], u = g.user || {}; this.disabled = true;
       try {
-        await window.db.ref('partners/' + g.value).set({ id: g.value, name: u.name || u.email || 'Socio', email: u.email || '', status: 'ACTIVO', joinDate: window.todayISO(), userId: g.value, createdBy: App.user().uid, createdAt: Date.now(), updatedAt: Date.now(), projectId: window.APP_CONFIG.defaultProjectId });
+        await window.db.ref(window.dbPath('partners') + '/' + g.value).set({ id: g.value, name: u.name || u.email || 'Socio', email: u.email || '', status: 'ACTIVO', joinDate: window.todayISO(), userId: g.value, createdBy: App.user().uid, createdAt: Date.now(), updatedAt: Date.now(), projectId: window.APP_CONFIG.defaultProjectId });
         App.audit('create', 'partners', g.value, 'Creó ficha de socio para el usuario ' + (u.name || u.email) + ' (repara enlaces)');
         App.toast('✅ Ficha de socio creada: los registros quedan enlazados sin modificarlos');
       } catch (err) { this.disabled = false; App.toast(App.permissionHint(err, 'partners')); }
@@ -157,21 +157,30 @@
       if (!land) return App.toast('Elige el terreno o proyecto.');
       if (!ids.length) return App.toast('Selecciona al menos una aportación.');
       ba.disabled = true;
-      var upd = {}; ids.forEach(function (id) { upd['contributions/' + id + '/landId'] = land; if (dest) upd['contributions/' + id + '/destination'] = dest; upd['contributions/' + id + '/updatedAt'] = Date.now(); });
-      try { await window.db.ref().update(upd); App.audit('update', 'contributions', null, 'Vinculó ' + ids.length + ' aportaciones al terreno ' + L.nameOf('lands', land)); App.toast('✅ ' + ids.length + ' aportaciones vinculadas'); }
-      catch (err) { ba.disabled = false; App.toast(App.permissionHint(err, 'contributions')); }
+      var r = await applyUpdates(ids.map(function (id) { var f = { landId: land }; if (dest) f.destination = dest; return ['contributions', id, f]; }), 'Vinculó aportaciones al terreno ' + L.nameOf('lands', land));
+      if (r.fail) ba.disabled = false;
     };
     var cb = root.querySelector('#classify-btn'); if (cb) cb.onclick = async function () {
-      cb.disabled = true; var upd = {};
-      L.records('expenses').filter(function (e) { return !e.costType; }).forEach(function (e) { upd['expenses/' + e.id + '/costType'] = L.expenseClass(e); });
-      try { await window.db.ref().update(upd); App.audit('update', 'expenses', null, 'Guardó la clasificación costo/gasto de ' + Object.keys(upd).length + ' gastos'); App.toast('✅ Clasificación guardada'); }
-      catch (err) { cb.disabled = false; App.toast(App.permissionHint(err, 'expenses')); }
+      cb.disabled = true;
+      var r = await applyUpdates(L.records('expenses').filter(function (e) { return !e.costType; }).map(function (e) { return ['expenses', e.id, { costType: L.expenseClass(e) }]; }), 'Guardó la clasificación costo/gasto');
+      if (r.fail) cb.disabled = false;
     };
     var fi = root.querySelector('#fixid-btn'); if (fi) fi.onclick = async function () {
-      fi.disabled = true; var upd = {}; (state._integrityNoId || []).forEach(function (x) { upd[x[0] + '/' + x[1] + '/id'] = x[1]; });
-      try { await window.db.ref().update(upd); App.toast('✅ Ids completados'); } catch (err) { fi.disabled = false; App.toast(App.permissionHint(err, 'datos')); }
+      fi.disabled = true;
+      var r = await applyUpdates((state._integrityNoId || []).map(function (x) { return [x[0], x[1], { id: x[1] }]; }), 'Completó ids internos');
+      if (r.fail) fi.disabled = false;
     };
   });
+
+  // Escribe registro por registro: si alguno no está permitido, los demás se guardan igual
+  async function applyUpdates(items, what) {
+    var res = await Promise.allSettled(items.map(function (it) { return window.db.ref(window.dbPath(it[0]) + '/' + it[1]).update(Object.assign({ updatedAt: Date.now(), updatedBy: App.user().uid }, it[2])); }));
+    var ok = res.filter(function (r) { return r.status === 'fulfilled'; }).length, fail = res.length - ok;
+    if (ok) App.audit('update', items[0][0], null, what + ' (' + ok + ' registros)');
+    App.toast(fail ? '⚠️ ' + ok + ' guardados, ' + fail + ' sin permiso (registros creados por otro usuario; requiere rol ADMIN en users)' : '✅ ' + ok + ' registros actualizados');
+    return { ok: ok, fail: fail };
+  }
+  App.applyUpdates = applyUpdates;
 
   function kpiH(label, value, sub, tone, icon) { return '<div class="kpi ' + (tone || '') + '"><div class="kpi-label"><span>' + icon + '</span>' + label + '</div><div class="kpi-value">' + value + '</div>' + (sub ? '<div class="kpi-sub">' + sub + '</div>' : '') + '</div>'; }
 
@@ -181,17 +190,12 @@
     var ok = await App.confirm('Reasignar enlaces', 'Se cambiará el campo "' + esc(fieldLabel(g.entity, g.field)) + '" en <strong>' + g.ids.length + '</strong> registros de ' + esc(label(g.entity)) + ': <br><code>' + esc(from) + '</code> → <strong>' + esc(to) + '</strong>.<br>No se borra ningún registro.', 'Reasignar');
     if (!ok) return;
     if (btn) btn.disabled = true;
-    var upd = {};
-    g.ids.forEach(function (id) {
-      upd[g.entity + '/' + id + '/' + g.field] = newVal;
-      upd[g.entity + '/' + id + '/updatedAt'] = Date.now();
-      if (g.entity === 'contributions' && g.field === 'partnerId' && newVal) upd[g.entity + '/' + id + '/partnerName'] = L.nameOf('partners', newVal);
-    });
-    try {
-      await window.db.ref().update(upd);
-      App.audit('update', g.entity, null, 'Reparó ' + g.ids.length + ' enlaces de ' + label(g.entity) + '.' + g.field + ': ' + g.value + ' (' + from + ') → ' + (newVal || '(vacío)') + ' (' + to + ')');
-      App.toast('✅ ' + g.ids.length + ' registros reasignados');
-    } catch (err) { if (btn) btn.disabled = false; App.toast(App.permissionHint(err, g.entity)); }
+    var r = await applyUpdates(g.ids.map(function (id) {
+      var f = {}; f[g.field] = newVal;
+      if (g.entity === 'contributions' && g.field === 'partnerId' && newVal) f.partnerName = L.nameOf('partners', newVal);
+      return [g.entity, id, f];
+    }), 'Reparó enlaces de ' + label(g.entity) + '.' + g.field + ': ' + g.value + ' (' + from + ') → ' + (newVal || '(vacío)') + ' (' + to + ')');
+    if (r.fail && btn) btn.disabled = false;
   }
 
   function backup() {
