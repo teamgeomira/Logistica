@@ -25,7 +25,7 @@ window.APP_CONFIG = {
   currencySymbol: "$",
   defaultProjectId: "malanga-2026",
   appName: "Malanga - Gestión Agrícola",
-  version: "3.1.0",
+  version: "3.1.1",
   superAdminEmail: "vinicio@geomira.se"
 };
 
