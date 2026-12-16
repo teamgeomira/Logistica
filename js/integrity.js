@@ -30,15 +30,16 @@
       var entity = r[0], field = r[1], target = r[2], tdata = state.data[target] || {};
       L.records(entity).forEach(function (rec) {
         var v = rec[field]; if (!v) return;
-        var t = tdata[v], reason = null;
-        if (!t) {
-          var u = target === 'partners' ? (state.data.users || {})[v] : null;
-          if (u) reason = 'user';
-          else reason = 'missing';
+        var fr = L.findRef(target, v), t = fr && fr.src === target ? fr.rec : null, reason = null;
+        if (!fr) reason = 'missing';
+        else if (fr.src === 'users') {
+          // Apunta a un usuario: solo es problema si no existe ninguna ficha de socio vinculada
+          if (L.partnerKey(v) !== fr.key || !L.records('partners').length) return;
+          reason = 'user';
         } else if (t.deleted) reason = 'archived';
         if (!reason) return;
         var key = entity + '|' + field + '|' + v;
-        if (!groups[key]) groups[key] = { key: key, entity: entity, field: field, target: target, value: v, reason: reason, ids: [], hint: '', user: target === 'partners' ? (state.data.users || {})[v] : null, targetRec: t };
+        if (!groups[key]) groups[key] = { key: key, entity: entity, field: field, target: target, value: v, reason: reason, ids: [], hint: '', user: fr && fr.src === 'users' ? fr.rec : null, targetRec: t, targetKey: fr ? fr.key : v };
         groups[key].ids.push(rec.id);
         if (!groups[key].hint) groups[key].hint = rec.partnerName || rec.workerName || rec.landName || '';
       });
@@ -139,13 +140,13 @@
     });
     by('[data-fix-restore]', async function () {
       var g = groups[this.dataset.fixRestore]; this.disabled = true;
-      try { await window.db.ref(window.dbPath(g.target) + '/' + g.value).update({ deleted: false, restoredAt: Date.now() }); App.audit('update', g.target, g.value, 'Restauró ' + TARGET_LABEL[g.target] + ' archivado para reparar enlaces'); App.toast('♻️ Restaurado'); }
+      try { await window.updateRecord(g.target, g.targetKey, { deleted: false, restoredAt: Date.now() }); App.audit('update', g.target, g.value, 'Restauró ' + TARGET_LABEL[g.target] + ' archivado para reparar enlaces'); App.toast('♻️ Restaurado'); }
       catch (err) { this.disabled = false; App.toast(App.permissionHint(err, g.target)); }
     });
     by('[data-fix-mkpartner]', async function () {
       var g = groups[this.dataset.fixMkpartner], u = g.user || {}; this.disabled = true;
       try {
-        await window.db.ref(window.dbPath('partners') + '/' + g.value).set({ id: g.value, name: u.name || u.email || 'Socio', email: u.email || '', status: 'ACTIVO', joinDate: window.todayISO(), userId: g.value, createdBy: App.user().uid, createdAt: Date.now(), updatedAt: Date.now(), projectId: window.APP_CONFIG.defaultProjectId });
+        await window.setRecord('partners', g.value, { id: g.value, name: u.name || u.email || 'Socio', email: u.email || '', status: 'ACTIVO', joinDate: window.todayISO(), userId: g.value, createdBy: App.user().uid, createdAt: Date.now(), updatedAt: Date.now(), projectId: window.APP_CONFIG.defaultProjectId });
         App.audit('create', 'partners', g.value, 'Creó ficha de socio para el usuario ' + (u.name || u.email) + ' (repara enlaces)');
         App.toast('✅ Ficha de socio creada: los registros quedan enlazados sin modificarlos');
       } catch (err) { this.disabled = false; App.toast(App.permissionHint(err, 'partners')); }
@@ -174,7 +175,7 @@
 
   // Escribe registro por registro: si alguno no está permitido, los demás se guardan igual
   async function applyUpdates(items, what) {
-    var res = await Promise.allSettled(items.map(function (it) { return window.db.ref(window.dbPath(it[0]) + '/' + it[1]).update(Object.assign({ updatedAt: Date.now(), updatedBy: App.user().uid }, it[2])); }));
+    var res = await Promise.allSettled(items.map(function (it) { return window.updateRecord(it[0], it[1], Object.assign({ updatedBy: App.user().uid }, it[2])); }));
     var ok = res.filter(function (r) { return r.status === 'fulfilled'; }).length, fail = res.length - ok;
     if (ok) App.audit('update', items[0][0], null, what + ' (' + ok + ' registros)');
     App.toast(fail ? '⚠️ ' + ok + ' guardados, ' + fail + ' sin permiso (registros creados por otro usuario; requiere rol ADMIN en users)' : '✅ ' + ok + ' registros actualizados');

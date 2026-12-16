@@ -58,29 +58,71 @@
 
   var TS = function () { return firebase.database.ServerValue.TIMESTAMP; };
 
-  // Los datos nuevos de Malanga se guardan dentro de "projects", que las reglas
-  // actuales ya permiten (la base es compartida con otras apps y no se tocan reglas).
+  // Algunas colecciones existen en su ruta original (p. ej. "partners") y además
+  // pueden guardarse en "projects/malanga-app/..." cuando las reglas de la base
+  // compartida no permiten escribir en la original. Se leen AMBAS rutas y se
+  // combinan; cada registro se actualiza en la ruta donde realmente está.
   var APP_ROOT = 'projects/malanga-app';
-  var PATHS = { partners: APP_ROOT + '/partners', fixedAssets: APP_ROOT + '/fixedAssets', accountingEntries: APP_ROOT + '/accountingEntries', appSettings: APP_ROOT + '/settings' };
-  window.dbPath = function (entity) { return PATHS[entity] || entity; };
+  var ALT = { partners: APP_ROOT + '/partners', fixedAssets: APP_ROOT + '/fixedAssets', accountingEntries: APP_ROOT + '/accountingEntries', appSettings: APP_ROOT + '/settings' };
+  var origin = {}; // origin[entity][id] = ruta base donde vive el registro
+  function pathsOf(entity) { return ALT[entity] ? [entity, ALT[entity]] : [entity]; }
+  window.dbPath = function (entity, id) {
+    if (id && origin[entity] && origin[entity][id]) return origin[entity][id];
+    return entity;
+  };
+  function isDenied(err) { return err && /permission/i.test(err.code || err.message || ''); }
+  // Ejecuta fn(ruta) en la ruta original y, si las reglas lo impiden, en la alternativa
+  async function withFallback(entity, id, fn) {
+    var known = id && origin[entity] && origin[entity][id];
+    var list = known ? [known] : pathsOf(entity);
+    var lastErr;
+    for (var i = 0; i < list.length; i++) {
+      try { var r = await fn(list[i]); if (id) { origin[entity] = origin[entity] || {}; origin[entity][id] = list[i]; } return r; }
+      catch (err) { lastErr = err; if (!isDenied(err)) throw err; }
+    }
+    throw lastErr;
+  }
+  window.dbWrite = withFallback;
 
   window.subscribeToEntity = function (entity, callback, onError) {
-    var ref = window.db.ref(window.dbPath(entity));
-    var handler = function (snap) { try { callback(snap.val() || {}); } catch (e) { console.error('Error en ' + entity, e); } };
-    ref.on('value', handler, function (err) { console.warn('Sin acceso a ' + entity + ':', err && err.code); if (onError) onError(err); });
-    return function () { ref.off('value', handler); };
+    var paths = pathsOf(entity), parts = {}, ok = 0, refs = [];
+    function emit() {
+      var merged = {}; origin[entity] = {};
+      paths.forEach(function (p) {
+        var d = parts[p] || {};
+        if (entity === 'appSettings') { Object.assign(merged, d); return; }
+        Object.keys(d).forEach(function (k) { if (d[k] && typeof d[k] === 'object' && !merged[k]) { merged[k] = d[k]; origin[entity][k] = p; } });
+      });
+      try { callback(merged); } catch (e) { console.error('Error en ' + entity, e); }
+    }
+    paths.forEach(function (p) {
+      var ref = window.db.ref(p);
+      var handler = function (snap) { parts[p] = snap.val() || {}; ok++; emit(); };
+      ref.on('value', handler, function (err) {
+        console.warn('Sin acceso a ' + p + ':', err && err.code);
+        parts[p] = {};
+        if (paths.length === 1 || (p === paths[paths.length - 1] && !ok)) { if (onError) onError(err); } else emit();
+      });
+      refs.push([ref, handler]);
+    });
+    return function () { refs.forEach(function (x) { x[0].off('value', x[1]); }); };
   };
   window.createRecord = async function (entity, data) {
-    var newRef = window.db.ref(window.dbPath(entity)).push();
-    var rec = Object.assign({}, data, { id: newRef.key, createdAt: TS(), updatedAt: TS() });
-    await newRef.set(rec);
-    return newRef.key;
+    return withFallback(entity, null, async function (base) {
+      var newRef = window.db.ref(base).push();
+      await newRef.set(Object.assign({}, data, { id: newRef.key, createdAt: TS(), updatedAt: TS() }));
+      origin[entity] = origin[entity] || {}; origin[entity][newRef.key] = base;
+      return newRef.key;
+    });
+  };
+  window.setRecord = async function (entity, id, data) {
+    return withFallback(entity, id, function (base) { return window.db.ref(base + '/' + id).set(data); });
   };
   window.updateRecord = async function (entity, id, data) {
-    await window.db.ref(window.dbPath(entity) + '/' + id).update(Object.assign({}, data, { updatedAt: TS() }));
+    return withFallback(entity, id, function (base) { return window.db.ref(base + '/' + id).update(Object.assign({}, data, { updatedAt: TS() })); });
   };
   window.softDeleteRecord = async function (entity, id, userId) {
-    await window.db.ref(window.dbPath(entity) + '/' + id).update({ deleted: true, deletedAt: TS(), deletedBy: userId || null });
+    return window.updateRecord(entity, id, { deleted: true, deletedAt: TS(), deletedBy: userId || null });
   };
   window.writeAudit = async function (action, entity, entityId, description, userId, userName) {
     try {
@@ -237,14 +279,13 @@
   }
   function refName(field, value) {
     if (!value) return '';
-    var src = field.optionsFrom, d = state.data[src] || {};
-    var r = d[value] || (src === 'partners' ? (state.data.users || {})[value] : null);
-    return r ? (r.name || r.email || r.product || value) + (r.deleted ? ' (archivado)' : '') : '⚠ enlace roto';
+    var f = Ledger.findRef(field.optionsFrom, value);
+    return f ? (f.rec.name || f.rec.email || f.rec.product || value) + (f.rec.deleted ? ' (archivado)' : '') : '⚠ enlace roto';
   }
   function refBroken(field, value) {
     if (!value) return false;
-    var src = field.optionsFrom, r = (state.data[src] || {})[value] || (src === 'partners' ? (state.data.users || {})[value] : null);
-    return !r || !!r.deleted;
+    var f = Ledger.findRef(field.optionsFrom, value);
+    return !f || !!f.rec.deleted;
   }
   App.refName = refName; App.refBroken = refBroken;
   var TAG_CLASS = { COSTO: 'warning', GASTO: 'danger', EN_USO: 'success', VENDIDO: 'muted', BAJA: 'muted', ACTIVO: 'success', COBRADO: 'success', RESOLVED: 'success', PAGADO: 'success', ALTA: 'success', FINALIZADO: 'muted',
@@ -420,7 +461,7 @@
     if (src) {
       var list = Ledger.records(src);
       if (src === 'partners' && !list.length) list = Ledger.records('users').map(function (u) { u.id = u.uid || u.id; return u; });
-      return list.filter(function (r) { return r.active !== false && r.status !== 'INACTIVO'; }).map(function (r) { return { value: r.id || r.uid, label: r.name || r.email || r.product || r.id }; })
+      return list.filter(function (r) { return r.active !== false && r.status !== 'INACTIVO'; }).map(function (r) { return { value: (src === 'partners' && r.uid) ? r.uid : (r.id || r.uid), label: r.name || r.email || r.product || r.id }; })
         .sort(function (a, b) { return String(a.label).localeCompare(String(b.label)); });
     }
     return (field.options || []).map(function (o) { return typeof o === 'object' ? o : { value: o, label: o }; });
@@ -446,6 +487,10 @@
         } else if (f.type === 'select') {
           h += '<select id="f_' + f.name + '" name="' + f.name + '"' + req + '>' + (f.required ? '<option value="">— Seleccionar —</option>' : '<option value="">— Ninguno —</option>');
           var opts = getOptions(f), found = false;
+          if (v && f.optionsFrom && !opts.some(function (o) { return String(o.value) === String(v); })) {
+            var fr = Ledger.findRef(f.optionsFrom, v);
+            if (fr) { var alt = opts.find(function (o) { return o.value === fr.key || o.value === fr.rec.uid || o.value === fr.rec.id; }); if (alt) v = alt.value; }
+          }
           opts.forEach(function (o) { var sel = String(v) === String(o.value); if (sel) found = true; h += '<option value="' + esc(o.value) + '"' + (sel ? ' selected' : '') + '>' + esc(o.label) + '</option>'; });
           if (v && !found) h += '<option value="' + esc(v) + '" selected>' + esc(f.optionsFrom ? refName(f, v) : v) + '</option>';
           h += '</select>';
@@ -679,7 +724,7 @@
       updatedAt: TS(), updatedBy: state.currentUser ? state.currentUser.uid : null
     };
     try {
-      await window.db.ref(window.dbPath('appSettings')).update(s);
+      await window.dbWrite('appSettings', null, function (base) { return window.db.ref(base).update(s); });
       App.audit('update', 'appSettings', 'appSettings', 'Actualizó la configuración');
       showToast('✅ Configuración guardada');
     } catch (err) { showToast(permissionHint(err, 'appSettings')); }
@@ -712,11 +757,10 @@
   function teardown() { state.unsubs.forEach(function (u) { try { u(); } catch (e) {} }); state.unsubs = []; }
   function subscribeAll() {
     teardown();
-    window.db.ref('appSettings').get().then(function (s) { state.legacySettings = s.val() || {}; applySettings(Object.assign({}, state.legacySettings, state.data.appSettings || {})); scheduleRender(); }).catch(function () {});
     ENTITIES.forEach(function (entity) {
       state.unsubs.push(window.subscribeToEntity(entity, function (data) {
         state.data[entity] = data;
-        if (entity === 'appSettings') applySettings(Object.assign({}, state.legacySettings || {}, data));
+        if (entity === 'appSettings') applySettings(data);
         if (entity === 'users' && state.currentUser && data[state.currentUser.uid]) { state.userProfile = data[state.currentUser.uid]; updateUserBadge(); }
         scheduleRender();
       }, function (err) { state.denied[entity] = err && err.code; state.data[entity] = state.data[entity] || {}; scheduleRender(); }));

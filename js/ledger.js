@@ -173,12 +173,40 @@
     return 0;
   }
 
+  // Busca un registro enlazado por su clave o por sus alias (uid, userId, id).
+  // La versión anterior guardaba en las aportaciones el uid del socio, no la clave.
+  function findRef(entity, value) {
+    if (!value) return null;
+    var data = S().data || {}, d = data[entity] || {};
+    if (d[value]) return { key: value, rec: d[value], src: entity };
+    var keys = Object.keys(d);
+    for (var i = 0; i < keys.length; i++) {
+      var r = d[keys[i]];
+      if (r && typeof r === 'object' && (r.uid === value || r.userId === value || r.id === value)) return { key: keys[i], rec: r, src: entity };
+    }
+    if (entity === 'partners') {
+      var u = (data.users || {})[value];
+      if (u) return { key: value, rec: u, src: 'users' };
+      var uk = Object.keys(data.users || {});
+      for (var j = 0; j < uk.length; j++) { var x = data.users[uk[j]]; if (x && x.uid === value) return { key: uk[j], rec: x, src: 'users' }; }
+    }
+    return null;
+  }
+  // Clave canónica de un socio: une el uid antiguo y la ficha de socio
+  function partnerKey(value) {
+    if (!value) return '';
+    var f = findRef('partners', value);
+    if (!f) return value;
+    if (f.src === 'users') { // ¿existe ficha de socio vinculada a ese usuario?
+      var g = records('partners').find(function (p) { return p.uid === f.key || p.userId === f.key || (f.rec.email && p.email && String(p.email).toLowerCase() === String(f.rec.email).toLowerCase()); });
+      return g ? g.id : f.key;
+    }
+    return f.key;
+  }
   function nameOf(entity, id) {
     if (!id) return '';
-    var d = (S().data || {})[entity] || {};
-    var r = d[id];
-    if (!r && entity === 'partners') { var u = (S().data.users || {})[id]; if (u) return u.name || u.email || id; }
-    return r ? (r.name || r.email || r.title || r.product || id) : id;
+    var f = findRef(entity, id);
+    return f ? (f.rec.name || f.rec.email || f.rec.title || f.rec.product || id) : id;
   }
 
   // ---------------------------------------------------------------
@@ -412,9 +440,10 @@
     entries.forEach(function (e) {
       e.lines.forEach(function (l) {
         if (!l.partnerId) return;
-        if (!map[l.partnerId]) map[l.partnerId] = { id: l.partnerId, name: nameOf('partners', l.partnerId), initialBalance: 0, aportes: 0, retiros: 0 };
-        if (l.account === '3.1.01') map[l.partnerId].aportes += l.credit - l.debit;
-        if (l.account === '3.1.02') map[l.partnerId].retiros += l.debit - l.credit;
+        var pk = partnerKey(l.partnerId);
+        if (!map[pk]) map[pk] = { id: pk, name: nameOf('partners', l.partnerId), initialBalance: 0, aportes: 0, retiros: 0 };
+        if (l.account === '3.1.01') map[pk].aportes += l.credit - l.debit;
+        if (l.account === '3.1.02') map[pk].retiros += l.debit - l.credit;
       });
     });
     var list = Object.keys(map).map(function (k) { return map[k]; });
@@ -524,8 +553,8 @@
       var x = b(e.landId);
       e.lines.forEach(function (l) {
         var t = (ACC[l.account] || {}).type || guessType(l.account), v = l.debit - l.credit;
-        if (e.source === 'contributions' && l.account === '3.1.01') { x.aportes += -v; x.byPartner[l.partnerId || ''] = (x.byPartner[l.partnerId || ''] || 0) - v; var d = e.destination || 'CAPITAL_TRABAJO'; x.byDestination[d] = (x.byDestination[d] || 0) - v; }
-        else if (e.source === 'fixedAssets' && l.account === '3.1.01') { x.aportes += -v; x.byPartner[l.partnerId || ''] = (x.byPartner[l.partnerId || ''] || 0) - v; x.byDestination.ESPECIE = (x.byDestination.ESPECIE || 0) - v; }
+        if (e.source === 'contributions' && l.account === '3.1.01') { x.aportes += -v; var pk1 = partnerKey(l.partnerId); x.byPartner[pk1] = (x.byPartner[pk1] || 0) - v; var d = e.destination || 'CAPITAL_TRABAJO'; x.byDestination[d] = (x.byDestination[d] || 0) - v; }
+        else if (e.source === 'fixedAssets' && l.account === '3.1.01') { x.aportes += -v; var pk2 = partnerKey(l.partnerId); x.byPartner[pk2] = (x.byPartner[pk2] || 0) - v; x.byDestination.ESPECIE = (x.byDestination.ESPECIE || 0) - v; }
         if (e.ref === 'DEP' || e.ref === 'BAJ') return; // la compra del activo ya cuenta como inversión
         if (t === 'costo') x.costos += v;
         if (t === 'gasto') x.gastos += v;
@@ -545,7 +574,7 @@
   window.Ledger = {
     ACCOUNTS: ACCOUNTS, ACC: ACC, TYPE_LABEL: TYPE_LABEL, EXPENSE_MAP: EXPENSE_MAP,
     records: records, recDate: recDate, inRange: inRange, toKg: toKg, areaHa: areaHa, num: num, round2: round2,
-    saleTotal: saleTotal, salePaid: salePaid, nameOf: nameOf, settings: settings,
+    saleTotal: saleTotal, salePaid: salePaid, nameOf: nameOf, findRef: findRef, partnerKey: partnerKey, settings: settings,
     buildEntries: buildEntries, balances: balances, sumType: sumType, signed: signed, incomeStatement: incomeStatement,
     balanceSheet: balanceSheet, cashFlow: cashFlow, monthlyPL: monthlyPL, ledgerFor: ledgerFor,
     partnerAccounts: partnerAccounts, production: production, receivables: receivables, payables: payables,
